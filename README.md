@@ -70,3 +70,11 @@ Local development defaults to loopback and SQLite. Without DATA_SECRET the local
 ## Scope limits
 
 This is a sandbox pilot. The chat simulates WhatsApp. Voice calls and payment collection are excluded. Address changes keep the shipment city. Serviceability checks do not establish that the PIN matches that city. The dialogue policy supports one recovery per AWB. Opt-out is enforced per shipment. Before production add identity-based suppression across shipments, agent accounts, access audits, retention controls, distributed locks, abuse limits on public hooks and delivery scan reconciliation. A successful TMS action does not prove final delivery.
+
+## Operations workspace
+
+The **Rescue desk** combines a searchable inbox, conversation and event timeline with a shipment details panel. Use **/** to search, **J** and **K** to move between cases, **T** to switch the timeline and **?** for shortcuts. On narrow screens, select a row to open its conversation, then use the information button for shipment details.
+
+The **Admin dashboard** uses the same authenticated ops workspace and tenant. It is a reporting view, with no separate administrator role. Select a status, failure reason or brand to open matching shipments. Export summary downloads aggregate brand counts and resolution times without chat text or tracking IDs.
+
+For a fresh role-play, choose **Admin dashboard → New demo shipment**, select a failure reason and language, and create the shipment. This creates a test NDR in the connected sandbox and adds it to the reported totals. Open **Customer chat** and use a separate shipment for each terminal outcome.

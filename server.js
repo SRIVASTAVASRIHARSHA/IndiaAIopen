@@ -47,7 +47,7 @@ async function serial(id, fn) {
     if (locks.get(id) === work) locks.delete(id);
   }
 }
-let sync = "Waiting for key";
+let sync = env.POLL === "false" ? "Polling paused" : "Waiting for key";
 async function poll() {
   try {
     if (!key) {
@@ -162,6 +162,33 @@ createServer(async (req, res) => {
       if (raw.length > 8192) return send({}, 413);
     }
     const b = JSON.parse(raw || "{}");
+    if (ops && post && path === "/api/ops/demo") {
+      if (!key) return send({}, 503);
+      if (
+        ![
+          "CUSTOMER_NOT_REACHABLE",
+          "ADDRESS_ISSUE",
+          "CUSTOMER_REFUSED",
+          "FUTURE_DELIVERY_REQUESTED",
+          "COD_NOT_READY",
+        ].includes(b.reason) ||
+        !["en", "hi", "hinglish", "ta", "te"].includes(b.lang) ||
+        typeof b.token !== "string" ||
+        !/^[a-f0-9-]{36}$/.test(b.token)
+      )
+        return send({}, 400);
+      const event = await client(key).request(
+        "sandbox/ndr",
+        {
+          reason_code: b.reason,
+          language: b.lang,
+          customer_name: "Relay Demo",
+        },
+        hash("demo:" + b.token),
+      );
+      const c = await add(event, key);
+      return send({ id: c.id });
+    }
     if (ops && path === "/api/ops/list") {
       const all = Array.from(cases.values()).filter((c) => c.key === key);
       const outbound = all.reduce(
@@ -203,6 +230,7 @@ createServer(async (req, res) => {
     if (!post)
       return send({
         ...info(c),
+        ...(ops ? { pendingWrite: Boolean(c.pending) } : {}),
         events: ops ? c.events : c.events.filter((e) => e.role !== "system"),
       });
     const mode = ops ? b.mode : "customer";

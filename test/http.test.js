@@ -16,6 +16,10 @@ async function launch(t, enabled) {
  let writes=0
  globalThis.fetch=async(url,opts)=>{
  if(opts.headers.Authorization!=='Bearer demo')return new Response('',{status:401})
+ if(url.endsWith('/sandbox/ndr')&&opts.headers['Idempotency-Key']){
+ const b=JSON.parse(opts.body)
+ return Response.json({awb:'DEMO123',brand:'Test',customer:{preferred_language:b.language},address:{city:'Pune'},ndr_id:'N102',reason_code:b.reason_code})
+ }
  if(url.includes('ndr?awb=ABC123'))return Response.json({data:[{awb:'ABC123',brand:'Test',customer:{preferred_language:'en'},address:{city:'Pune'},ndr_id:'N101',reason_code:'COD_NOT_READY'}]})
  if(url.endsWith('/payment-mode')&&++writes===1)return Response.json({ok:true})
  return new Response('',{status:409})
@@ -84,4 +88,22 @@ test("exact hooks, duplicate starts, concurrent confirmation and private ops", a
   const list = await (await api("ops/list", undefined, true))?.json();
   assert.equal(list.items[0].state, "Rescued");
   assert.doesNotMatch(JSON.stringify(list), /demo/);
+});
+test("demo shipments are authenticated, validated and added to the desk", async (t) => {
+  const api = await launch(t, false);
+  const body = {
+    token: crypto.randomUUID(),
+    reason: "ADDRESS_ISSUE",
+    lang: "te",
+  };
+  assert.equal((await api("ops/demo", body)).status, 401);
+  assert.equal(
+    (await api("ops/demo", { ...body, lang: "invalid" }, true)).status,
+    400,
+  );
+  const created = await (await api("ops/demo", body, true)).json();
+  const list = await (await api("ops/list", undefined, true)).json();
+  assert.equal(list.items.length, 1);
+  assert.equal(list.items[0].id, created.id);
+  assert.equal(list.items[0].lang, "te");
 });

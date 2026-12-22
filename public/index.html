@@ -2,84 +2,155 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
     <title>Relay · Delivery rescue</title>
     <link rel="stylesheet" href="/style.css" />
     <script defer src="/app.js"></script>
   </head>
   <body>
-    <header>
-      <div class="bar">
-        <b class="logo"
-          ><svg viewBox="0 0 32 32" width="32" height="32">
-            <rect width="32" height="32" rx="10" fill="#5145e5" />
-            <path
-              d="M7 11h12l-4-4m10 14H13l4 4M19 11l-4 4m-2 6 4-4"
-              fill="none"
-              stroke="white"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            /></svg
-          >Relay</b
-        ><span class="divider"></span>Dellivery <span class="muted">/</span> NDR
-        operations <span class="live" id="sync">Connecting</span
-        ><b class="avatar">OP</b>
+    <header class="top">
+      <div class="topinner">
+        <div class="brand"><span class="logo"></span>Relay</div>
+        <nav aria-label="Workspace">
+          <button id="inbox" aria-current="page">
+            <i data-icon="inbox"></i>Rescue desk</button
+          ><button id="dashboard">
+            <i data-icon="chart"></i>Admin dashboard
+          </button>
+        </nav>
+        <div class="spacer"></div>
+        <span id="sync" role="status">Connecting</span>
+        <button
+          id="help"
+          class="square"
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts"
+        >
+          <i data-icon="keyboard"></i>
+        </button>
+        <span class="profile" title="Operations team">OP</span>
       </div>
     </header>
     <main>
-      <section id="desk">
-        <div class="row title">
-          <div>
-            <small>LAST MILE &nbsp; / &nbsp; OPERATIONS</small>
-            <h1>Rescue desk</h1>
-          </div>
-          <span id="clock"></span>
+      <section id="overview" hidden>
+        <div>
+          <span class="eyebrow">DELLIVERY &nbsp; / &nbsp; OPERATIONS</span>
+          <h1>Admin dashboard</h1>
+          <p id="asof"></p>
         </div>
-        <div id="metrics"></div>
+        <div class="row actions">
+          <button class="primary" id="new">
+            <i data-icon="box"></i>New demo shipment</button
+          ><button id="export">
+            <i data-icon="download"></i>Export summary
+          </button>
+        </div>
       </section>
-      <div class="layout">
+      <section id="metrics" aria-label="All shipment metrics"></section>
+      <section id="admin" hidden></section>
+      <div id="work">
         <section class="panel" id="queue">
-          <div class="row pad">
-            <h2>Shipments <span id="count"></span></h2>
-            <select id="status" aria-label="Filter status">
-              <option value="">All statuses</option>
-              <option>Human</option>
-              <option>Active</option>
-              <option>Rescued</option>
-              <option>Returned</option>
-              <option>Closed</option>
-              <option>Opted out</option>
-            </select>
-          </div>
-          <div class="row filters">
-            <input
-              type="search"
-              id="query"
-              placeholder="Search AWB, city or brand"
-              aria-label="Search shipments"
-            /><select id="reason" aria-label="Filter issue">
-              <option value="">All issues</option>
-            </select>
+          <div class="queuehead">
+            <div class="row">
+              <h1>Inbox</h1>
+              <span id="count"></span>
+              <div class="spacer"></div>
+              <button
+                class="square"
+                id="filters"
+                aria-label="More filters"
+                aria-expanded="false"
+                title="More filters"
+              >
+                <i data-icon="filter"></i>
+              </button>
+            </div>
+            <label class="search"
+              ><i data-icon="search"></i
+              ><input
+                type="search"
+                id="query"
+                placeholder="Search AWB, brand or city"
+                aria-label="Search shipments"
+              /><kbd>/</kbd></label
+            >
+            <div class="row choices">
+              <select id="status" aria-label="Filter status">
+                <option value="">All statuses</option>
+                <option value="Human">Needs human</option>
+                <option>Active</option>
+                <option>Rescued</option>
+                <option>Returned</option>
+                <option>Writing</option>
+                <option>Closed</option>
+                <option>Opted out</option>
+              </select>
+              <select id="reason" aria-label="Filter issue">
+                <option value="">All issues</option>
+              </select>
+            </div>
+            <div id="advanced" hidden>
+              <div class="row choices">
+                <select id="brandFilter" aria-label="Filter brand">
+                  <option value="">All brands</option></select
+                ><select id="langFilter" aria-label="Filter language">
+                  <option value="">All languages</option>
+                </select>
+              </div>
+              <div class="row choices">
+                <select id="sort" aria-label="Sort shipments">
+                  <option value="priority">Human first</option>
+                  <option value="recent">Last updated</option>
+                  <option value="old">Oldest first</option></select
+                ><button class="link" id="reset">Clear filters</button>
+              </div>
+            </div>
           </div>
           <div id="list"></div>
           <div class="row pager">
-            <span id="page"></span
-            ><button id="prev" aria-label="Previous page">←</button
-            ><button id="next" aria-label="Next page">→</button>
+            <span id="page"></span>
+            <div class="spacer"></div>
+            <button id="prev" class="square" aria-label="Previous page">
+              <i data-icon="left"></i></button
+            ><button id="next" class="square" aria-label="Next page">
+              <i data-icon="right"></i>
+            </button>
           </div>
         </section>
         <section class="panel" id="detail">
-          <div id="identity"></div>
-          <div class="tabs">
-            <button id="conversation" class="selected">Conversation</button
-            ><button id="timeline">Timeline</button
-            ><a id="preview" target="_blank" rel="noopener">Customer chat ↗</a>
+          <div class="identityrow">
+            <button id="back" class="square" aria-label="Back to inbox">
+              <i data-icon="left"></i>
+            </button>
+            <div id="identity"></div>
+            <a
+              aria-label="Customer chat"
+              id="preview"
+              target="_blank"
+              rel="noopener"
+              ><i data-icon="external"></i><span>Customer chat</span></a
+            >
+            <button id="info" class="square" aria-label="Shipment details">
+              <i data-icon="info"></i>
+            </button>
           </div>
-          <div id="thread"></div>
-          <div id="controls">
-            <button id="take">Take over</button>
-            <form id="composer">
+          <div class="tabs">
+            <button id="conversation" class="selected">
+              <i data-icon="chat"></i>Conversation</button
+            ><button id="timeline"><i data-icon="history"></i>Timeline</button>
+          </div>
+          <div id="thread" role="log" aria-label="Conversation">
+            <p class="empty">Loading conversation…</p>
+          </div>
+          <div id="controls" hidden>
+            <div class="row">
+              <div id="mode"></div>
+              <button id="take" class="primary"></button>
+            </div>
+            <form id="composer" hidden>
               <input
                 id="message"
                 maxlength="1500"
@@ -87,12 +158,58 @@
                 required
                 placeholder="Write a message…"
                 aria-label="Message"
-              /><button class="primary">Send ↑</button>
+              /><button class="primary" aria-label="Send message">
+                <i data-icon="send"></i>
+              </button>
             </form>
           </div>
         </section>
+        <aside class="panel" id="shipment">
+          <div class="row">
+            <h2>Shipment details</h2>
+            <button id="closeInfo" class="square" aria-label="Close details">
+              <i data-icon="x"></i>
+            </button>
+          </div>
+          <div id="facts"></div>
+        </aside>
       </div>
-      <p id="error" role="alert"></p>
     </main>
+    <div id="error" role="alert" hidden></div>
+    <div id="notice" role="status" hidden></div>
+    <dialog id="shortcuts">
+      <div class="row">
+        <h2>Keyboard shortcuts</h2>
+        <button id="dismiss" class="square" aria-label="Close shortcuts">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <p>Search shipments <kbd>/</kbd></p>
+      <p>Next shipment <kbd>J</kbd></p>
+      <p>Previous shipment <kbd>K</kbd></p>
+      <p>Toggle timeline <kbd>T</kbd></p>
+      <p>Show shortcuts <kbd>?</kbd></p>
+      <p>Close panel <kbd>Esc</kbd></p>
+    </dialog>
+    <dialog id="create">
+      <div class="row">
+        <h2>New demo shipment</h2>
+        <button class="square" id="cancel" aria-label="Cancel">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <p>
+        Create a test NDR in the Dellivery sandbox. It will appear in the inbox
+        and dashboard totals.
+      </p>
+      <form id="demo">
+        <label>Failure reason<select id="demoReason"></select></label>
+        <label>Customer language<select id="demoLanguage"></select></label>
+        <small id="createError" role="alert"></small>
+        <button id="submitDemo" class="primary">
+          Create and open shipment
+        </button>
+      </form>
+    </dialog>
   </body>
 </html>
