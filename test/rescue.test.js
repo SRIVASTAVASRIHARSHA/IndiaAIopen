@@ -166,3 +166,12 @@ test("private storage roundtrip and authentication", async () => {
   await db.write(c.id, "test", c);
   await db.write(c.id, "test", c);
 });
+test("Telugu proposals, corrections, confirmation and consent", async () => {
+  const c = fresh();
+  const ask = (text) => decide(c, text, yes, now);
+  assert.match((await ask("రేపు సాయంత్రం పంపండి")).text, /సాయంత్రం/);
+  assert.match((await ask("ఉదయం")).text, /ఉదయం/);
+  assert.equal((await ask("అవును")).data.slot, "morning");
+  assert.equal((await ask("డిస్కౌంట్ ఇస్తారా")).kind, "no_promise");
+  assert.equal((await ask("సందేశాలు ఆపండి")).write, "opt_out");
+});

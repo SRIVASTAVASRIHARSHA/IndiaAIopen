@@ -1,34 +1,34 @@
 import { classify } from "./intent.js";
 import { say, opening } from "./copy.js";
 export const restricted =
-  /refund|discount|cashback|free (delivery|shipping)|छूट|मुफ्त|रिफंड|पैसे वापस|தள்ளுபடி|இலவச|பணம் திரும்ப/i;
+  /refund|discount|cashback|free (delivery|shipping)|छूट|मुफ्त|रिफंड|पैसे वापस|தள்ளுபடி|இலவச|பணம் திரும்ப|రిఫండ్|డిస్కౌంట్|ఉచిత|తగ్గింపు/i;
 export const stop = (t) =>
   /^stop(?:\s|$|[.! ,])/i.test(t) ||
-  /unsubscribe|opt[ -]?out|stop (?:sending|messaging|texting)|do not (contact|message)|message.*band karo|मैसेज बंद|संदेश बंद|செய்தி அனுப்ப வேண்டாம்/i.test(
+  /unsubscribe|opt[ -]?out|stop (?:sending|messaging|texting)|do not (contact|message)|message.*band karo|मैसेज बंद|संदेश बंद|செய்தி அனுப்ப வேண்டாம்|మెసేజ్ పంపొద్దు|సందేశాలు ఆపండి/i.test(
     t,
   );
 const yes =
-  /^(?:yes|yep|yeah|y|ok(?:ay)?|sure|confirm(?:ed)?|correct|go ahead|please do|haan?|han|ji|theek hai|sahi hai|हाँ|हां|जी|ठीक है|ஆம்|சரி)(?:[ ,.!।]+(?:please|correct|confirm|it|do it|go ahead|sahi hai|ji|bilkul|kar do|सही है|ठीक है|சரி))*[ ,.!।✅]*$/iu;
+  /^(?:yes|yep|yeah|y|ok(?:ay)?|sure|confirm(?:ed)?|correct|go ahead|please do|haan?|han|ji|theek hai|sahi hai|हाँ|हां|जी|ठीक है|ஆம்|சரி|అవును|సరే|ఖచ్చితంగా)(?:[ ,.!।]+(?:please|correct|confirm|it|do it|go ahead|sahi hai|ji|bilkul|kar do|सही है|ठीक है|சரி|సరే|సరైనది))*[ ,.!।✅]*$/iu;
 export const day = (n, now = Date.now()) =>
   new Date(now + 19800000 + n * 86400000).toISOString().slice(0, 10);
 function dateOf(t, now) {
   const iso = t.match(/\d{4}-\d\d-\d\d/)?.[0];
   if (iso) return iso;
   const i = [
-    /\b(today|aaj)\b|आज|இன்று/,
-    /day after tomorrow|\bparso[n]?\b|परसों?|மறுநாள்/,
-    /\b(tomorrow|tmrw|tmr|kal)\b|कल|நாளை/,
+    /\b(today|aaj)\b|आज|இன்று|ఈ రోజు|ఈరోజు/,
+    /day after tomorrow|\bparso[n]?\b|परसों?|மறுநாள்|ఎల్లుండి/,
+    /\b(tomorrow|tmrw|tmr|kal)\b|कल|நாளை|రేపు/,
     /in 3 days/,
   ].findIndex((r) => r.test(t));
   if (i >= 0) return day([0, 2, 1, 3][i], now);
   const weekday = [
-    "sunday|रविवार|ஞாயிறு",
-    "monday|सोमवार|திங்கள்",
-    "tuesday|मंगलवार|செவ்வாய்",
-    "wednesday|बुधवार|புதன்",
-    "thursday|गुरुवार|வியாழன்",
-    "friday|शुक्रवार|வெள்ளி",
-    "saturday|शनिवार|சனி",
+    "sunday|ఆదివారం|रविवार|ஞாயிறு",
+    "monday|సోమవారం|सोमवार|திங்கள்",
+    "tuesday|మంగళవారం|मंगलवार|செவ்வாய்",
+    "wednesday|బుధవారం|बुधवार|புதன்",
+    "thursday|గురువారం|गुरुवार|வியாழன்",
+    "friday|శుక్రవారం|शुक्रवार|வெள்ளி",
+    "saturday|శనివారం|शनिवार|சனி",
   ].findIndex((w) => new RegExp(w).test(t));
   if (weekday >= 0)
     return day((weekday - new Date(day(0, now)).getUTCDay() + 7) % 7, now);
@@ -44,7 +44,7 @@ function parseAddress(raw, old) {
     .split(/[।]|\.\s+|full address:|address is |it is /i)
     .at(-1)
     .replace(
-      /(?:pin(?:\s*code)?|पिनकोड|பின்கோடு)?\s*[:\-]?\s*\b\d{4,8}\b.*$/i,
+      /(?:pin(?:\s*code)?|पिनकोड|பின்கோடு|పిన్\s*కోడ్)?\s*[:\-]?\s*\b\d{4,8}\b.*$/i,
       "",
     )
     .replace(/[,\s]+$/, "")
@@ -52,7 +52,10 @@ function parseAddress(raw, old) {
   const m =
     line.match(
       /^(.*?)(?:,?\s*(?:near\b|landmark\b|opposite\b)\s*[:\-]?\s*)(.+)$/i,
-    ) || line.match(/^(?:(.*),\s*)?([^,]+?)\s*(?:ke paas|के पास|அருகில்)$/i);
+    ) ||
+    line.match(
+      /^(?:(.*),\s*)?([^,]+?)\s*(?:ke paas|के पास|அருகில்|దగ్గర|సమీపంలో)$/i,
+    );
   if (m) {
     a.landmark = m[2].trim();
     line = m[1] || "";
@@ -79,6 +82,7 @@ export async function decide(c, raw, check, now = Date.now()) {
   if (c.state !== "Active") return {};
   if (/[\u0900-\u097f]/.test(t)) c.lang = "hi";
   else if (/[\u0b80-\u0bff]/.test(t)) c.lang = "ta";
+  else if (/[\u0c00-\u0c7f]/.test(t)) c.lang = "te";
   else if (
     /\b(hai|haan|nahi|kal|parso|bhej|kya|karna|bhaiya|chahiye|karo|tha|lunga|aaj|shaam|subah)\b/.test(
       t,
@@ -93,7 +97,7 @@ export async function decide(c, raw, check, now = Date.now()) {
     c.lang = "en";
   const reply = (k, extra = "") => ({ kind: k, text: say(c, k) + extra });
   if (
-    /idiot|useless|go to hell|fuck|stupid|pagal|bekaar|बेकार|बेवकूफ|பயனற்ற|முட்டாள்/.test(
+    /idiot|useless|go to hell|fuck|stupid|pagal|bekaar|बेकार|बेवकूफ|பயனற்ற|முட்டாள்|వెధవ|మూర్ఖుడు/.test(
       t,
     )
   ) {
@@ -104,7 +108,7 @@ export async function decide(c, raw, check, now = Date.now()) {
     delete c.draft;
     return reply("no_promise");
   }
-  if (/human|talk to|agent|insaan|इंसान|மனிதர்/.test(t)) {
+  if (/human|talk to|agent|insaan|इंसान|மனிதர்|ప్రతినిధి|మనిషితో/.test(t)) {
     c.state = "Human";
     return reply("ops");
   }
@@ -125,13 +129,13 @@ export async function decide(c, raw, check, now = Date.now()) {
     return { kind: "confirm", text: summary(c) + "\n" + say(c, "confirm") };
   };
   delete c.draft;
-  if (/^(no|nah|nahi|नहीं|இல்லை)[.! ]*$/.test(t)) {
+  if (/^(no|nah|nahi|नहीं|இல்லை|కాదు)[.! ]*$/.test(t)) {
     delete c.when;
     delete c.addr;
     return { text: opening(c) };
   }
   if (
-    /(?:don't|do not|mat) cancel|cancel mat|don't return|do not return|रद्द मत/.test(
+    /(?:don't|do not|mat) cancel|cancel mat|don't return|do not return|रद्द मत|రద్దు చేయకండి|వెనక్కి పంపకండి/.test(
       t,
     )
   )
@@ -143,13 +147,13 @@ export async function decide(c, raw, check, now = Date.now()) {
   )
     return reply("slot");
   if (
-    /cancel|return (it|this|to|my)|^return$|never ordered|did(n't| not) order|not ordered|don.?t want|do not want|refuse|nahi (chahiye|kiya)|wapas|नहीं चाहिए|नहीं किया|वापस|रद्द|வேண்டாம்|திருப்பி|ரத்து|செய்யவில்லை/.test(
+    /cancel|return (it|this|to|my)|^return$|never ordered|did(n't| not) order|not ordered|don.?t want|do not want|refuse|nahi (chahiye|kiya)|wapas|नहीं चाहिए|नहीं किया|वापस|रद्द|வேண்டாம்|திருப்பி|ரத்து|செய்யவில்லை|వద్దు|వెనక్కి|రద్దు|ఆర్డర్ చేయలేదు/.test(
       t,
     )
   )
     return propose("rto", { reason: "Customer confirmed return" });
   if (
-    /pre[ -]?paid|online|\bupi\b|payment link|pay now|ऑनलाइन|यूपीआई|ஆன்லை|யுபிஐ/.test(
+    /pre[ -]?paid|online|\bupi\b|payment link|pay now|ऑनलाइन|यूपीआई|ஆன்லை|யுபிஐ|ఆన్‌?లైన్|యూపీఐ|చెల్లింపు లింక్/.test(
       t,
     ) &&
     !/no online|cannot pay|don't want to pay|can't pay/.test(t)
@@ -158,14 +162,14 @@ export async function decide(c, raw, check, now = Date.now()) {
   if (/cricket|match|score|recommend|मैच|மேட்ச்|weather|joke/.test(t))
     return reply("redirect", " " + opening(c));
   const date = dateOf(t, now);
-  const slot = /morning|subah|सुबह|காலை/.test(t)
+  const slot = /morning|subah|सुबह|காலை|ఉదయం|పొద్దున/.test(t)
     ? "morning"
-    : /afternoon|noon|dopahar|dophar|दोपहर|மதியம்/.test(t)
+    : /afternoon|noon|dopahar|dophar|दोपहर|மதியம்|మధ్యాహ్నం/.test(t)
       ? "afternoon"
-      : /evening|shaam|sham|शाम|மாலை/.test(t)
+      : /evening|shaam|sham|शाम|மாலை|సాయంత్రం/.test(t)
         ? "evening"
         : null;
-  if (/next week|next month|अगले हफ्ते|அடுத்த வாரம்/.test(t)) {
+  if (/next week|next month|अगले हफ्ते|அடுத்த வாரம்|వచ్చే వారం/.test(t)) {
     delete c.when;
     return reply("invalid");
   }
@@ -179,7 +183,7 @@ export async function decide(c, raw, check, now = Date.now()) {
     return propose("reattempt", { ...c.when, note: "Confirmed in chat" });
   }
   if (
-    /\b\d{5,7}\b|address|landmark|near |पता|முகவரி|ke paas|के पास|அருகில்|flat |house |plot /i.test(
+    /\b\d{5,7}\b|address|landmark|near |पता|முகவரி|చిరునామా|ke paas|के पास|அருகில்|దగ్గర|సమీపంలో|flat |house |plot /i.test(
       t,
     ) ||
     ((c.addr || c.reason === "ADDRESS_ISSUE") &&

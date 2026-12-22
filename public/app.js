@@ -12,6 +12,7 @@ const language = {
   en: "English",
   hi: "हिन्दी",
   ta: "தமிழ்",
+  te: "తెలుగు",
   hinglish: "Hinglish",
 };
 let items = [],
