@@ -1,0 +1,72 @@
+# Relay · Dellivery NDR Rescue
+
+A multilingual recovery desk for failed COD deliveries. The operator and customer use separate browser views. Every accepted change goes to the hosted Dellivery sandbox.
+
+[Discovery](docs/discovery.md) · [Demo and incident role-play](docs/walkthrough.md) · [Deploy to Render](https://render.com/deploy?repo=https://github.com/SRIVASTAVASRIHARSHA/IndiaAIopen)
+
+## Run locally
+
+Use Node 24 or newer. No external model key is needed.
+
+```sh
+npm ci
+cp .env.example .env
+npm start
+```
+
+Open [the desk](http://localhost:3090). On first start AUTO_SANDBOX creates an isolated sandbox unless TMS_KEY is supplied. Allow several minutes for 40 pages to sync. Choose an Active shipment and open **Customer chat**. Try “tomorrow evening” followed by “yes” on a valid day. Use the timeline to inspect the write. The customer URL is a bearer link. Share it only with its intended recipient.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  T[TMS feed] -->|poll| S[Node service]
+  S <--> A[Local intent model and dialogue policy]
+  S <--> C[Customer chat]
+  S <--> O[Ops desk]
+  S -->|persist pending action| D[(SQLite or Postgres)]
+  S -->|stable idempotency key| W[TMS write]
+  W -->|acknowledgement| S
+```
+
+- **Language and safety.** Script and phrase detection select English, Hinglish, Hindi or Tamil. A character-trigram nearest-neighbour classifier covers paraphrases. Explicit rules handle STOP, policy, slots, address fields and confirmation. A prediction alone never authorizes a shipment change. No hosted LLM, raw request logging or model telemetry. Free-form customer messages can contain sensitive data and are visible in the authorized timeline. Original customer names and phone numbers are discarded.
+- **Durability.** One process serializes turns per conversation. Each pending intent is saved before the call. Retry keys derive from NDR, AWB, action and payload. An uncertain write is retried with the same key after restart or a two-minute delay. Terminal 4xx responses go to review. A rolling 30-call window per key includes retries and polling. 429 honors Retry-After. Network and server faults use bounded exponential backoff with jitter.
+- **Ops.** The console refreshes every four seconds. Human takeover clears old drafts. STOP overrides human control, blocks outreach and posts opt-out. No-response cases get one reminder and then desk assignment. REMINDER_MS controls both intervals. Brand overrides in brands.json set greeting, default language and action allowlist. Customer language takes precedence.
+- **Metrics.** Contacted counts opened chats. Resolved counts accepted recovery or RTO actions. Rescue rate divides accepted slot, address and prepaid outcomes by contacted chats. Median elapsed time runs from opening to acknowledged outcome. Estimated ₹ per rescue equals (outbound messages × MESSAGE_INR + FIXED_INR) / recovered shipments. Both cost inputs default to zero for local web chat. Enter measured costs before using this figure for finance.
+
+## Evaluation API
+
+Set ENABLE_EVAL=true for grading. The Render blueprint enables it. Disable after grading. Evaluation keys are scoped to their sandbox and the base URL is fixed. The ops console only lists its configured tenant.
+
+```sh
+BASE=http://localhost:3090
+curl -s "$BASE/api/eval/conversations" -H 'Content-Type: application/json' \
+  -d '{"awb":"YOUR_AWB","tms_api_key":"YOUR_SANDBOX_KEY"}'
+curl -s "$BASE/api/eval/conversations/CONVERSATION_ID/messages" \
+  -H 'Content-Type: application/json' -d '{"text":"kal shaam"}'
+```
+
+Start returns conversation_id and messages. Follow-ups return messages after processing, including synchronous TMS calls. Confirm with another message. STOP returns an empty array. Health is available at /health.
+
+## Verify
+
+```sh
+npm test
+curl -fL https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797841775583-dellivery_pack_v1.1.zip -o /tmp/relay-pack.zip
+unzip -p /tmp/relay-pack.zip sample_conversations.jsonl > /tmp/relay-samples.jsonl
+npm run eval -- /tmp/relay-samples.jsonl
+```
+
+The 300 supplied development cases matched 300 expected outcomes after tuning. The harness uses a fixed Monday IST clock, a stub accepting syntactically valid PINs, and simulated reminder time. It checks gold fields and rejected invalid PINs. This is an in-sample regression measure. The live sandbox was separately exercised for re-attempt, address, prepaid, RTO and STOP. Unit and HTTP tests cover lost responses, duplicate confirmations, restart replay, calendar rules, access and takeover.
+
+## Deploy
+
+Use the Render link above with the public main branch. The blueprint requests one free web service and one free Postgres database in Singapore. Check plan availability before applying. Render generates DATA_SECRET and OPS_PASSWORD. Use username **ops** and the latter value from the service environment for the console. Keep DATA_SECRET stable. Changing it makes saved records unreadable. Optional TMS_KEY selects an existing tenant. Verify /health and run the two hooks with a fresh test AWB.
+
+Render free services sleep when idle and free databases expire. During sleep polling and reminders pause. Use always-on compute and durable backed-up storage for a real pilot. See [Render limits](https://render.com/docs/free). Keep a single replica. For Docker, build with `docker build -t relay .` and run with `docker run --env-file .env -p 3090:3090 -v relay-data:/data relay` after setting OPS_PASSWORD and DATA_SECRET in .env.
+
+Local development defaults to loopback and SQLite. Without DATA_SECRET the local database is plaintext. Hosted Postgres requires encryption with AES-256-GCM. Keep the database, credentials, pilot files and private chat links out of source control. Use TLS for network access.
+
+## Scope limits
+
+This is a sandbox pilot. The chat simulates WhatsApp. Voice calls and payment collection are excluded. Address changes keep the shipment city. Serviceability checks do not establish that the PIN matches that city. The dialogue policy supports one recovery per AWB. Opt-out is enforced per shipment. Before production add identity-based suppression across shipments, agent accounts, access audits, retention controls, distributed locks, abuse limits on public hooks and delivery scan reconciliation. A successful TMS action does not prove final delivery.

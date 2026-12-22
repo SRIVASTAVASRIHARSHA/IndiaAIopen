@@ -1,0 +1,230 @@
+import { storage } from "./storage.js";
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { client } from "./tms.js";
+import { start, handle, hash, tick, commit } from "./workflow.js";
+import brands from "./brands.json" with { type: "json" };
+process.umask(0o077);
+const env = process.env,
+  password = env.OPS_PASSWORD;
+if (env.RENDER && !password) throw Error("OPS_PASSWORD required");
+const db = await storage(env);
+const cases = new Map(),
+  refs = new Map(),
+  locks = new Map();
+let key = env.TMS_KEY;
+for (const { ref: r, data: c } of db.entries) {
+  if (r === "sandbox") {
+    key ||= c.key;
+    continue;
+  }
+  cases.set(c.id, c);
+  refs.set(r, c.id);
+}
+const ref = (k, a) => hash(k + "|" + a);
+async function save(c) {
+  const r = ref(c.key, c.awb);
+  await db.write(c.id, r, c);
+  cases.set(c.id, c);
+  refs.set(r, c.id);
+}
+function add(e, k) {
+  const r = ref(k, e.awb);
+  return serial(r, async () => {
+    const id = refs.get(r);
+    if (id) return cases.get(id);
+    const c = start(e, k, brands[e.brand]);
+    await save(c);
+    return c;
+  });
+}
+async function serial(id, fn) {
+  const work = (locks.get(id) || Promise.resolve()).catch(() => {}).then(fn);
+  locks.set(id, work);
+  try {
+    return await work;
+  } finally {
+    if (locks.get(id) === work) locks.delete(id);
+  }
+}
+let sync = "Waiting for key";
+async function poll() {
+  try {
+    if (!key) {
+      const r = await fetch(
+        "https://d2fx6o52qv8n2b.cloudfront.net/v1/sandbox/tenants",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: "Relay pilot" }),
+          signal: AbortSignal.timeout(12000),
+        },
+      );
+      if (!r.ok) throw Error("Sandbox unavailable");
+      const { api_key } = await r.json();
+      if (!api_key) throw Error("Sandbox key missing");
+      await db.write("sandbox", "sandbox", { key: api_key });
+      key = api_key;
+    }
+    sync = "Syncing";
+    for await (const page of client(key).pages()) {
+      await Promise.all(page.map((e) => add(e, key)));
+      await new Promise((resolve) => setTimeout(resolve, 2150));
+    }
+    sync = "Connected";
+  } catch {
+    sync = "Retrying";
+  }
+  setTimeout(poll, 60000);
+}
+if ((key || env.AUTO_SANDBOX === "true") && env.POLL !== "false") poll();
+setInterval(() => {
+  for (const c of cases.values()) {
+    if (locks.has(c.id)) continue;
+    if (c.pending && (!c.retry || Date.now() >= c.retry))
+      serial(c.id, () => commit(c, client(c.key), save)).catch(() => {});
+    else if (tick(c, Date.now(), Number(env.REMINDER_MS || 1800000)))
+      serial(c.id, () => save(c)).catch(() =>
+        console.error("Reminder save failed"),
+      );
+  }
+}, 5000);
+const info = (c) =>
+  Object.fromEntries(
+    [
+      "id",
+      "awb",
+      "brand",
+      "reason",
+      "city",
+      "lang",
+      "attempt",
+      "state",
+      "started",
+      "updated",
+      "finished",
+      "outcome",
+      "responded",
+    ].map((k) => [k, c[k]]),
+  );
+const messages = (c, n) =>
+  c.events
+    .slice(n)
+    .filter((e) => e.role === "agent")
+    .map(({ text }) => ({ text }));
+const assets = {
+  "/": "index.html",
+  "/chat": "index.html",
+  "/app.js": "app.js",
+  "/style.css": "style.css",
+};
+createServer(async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+  );
+  const send = (data, status = 200) => {
+    res.writeHead(status, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(data));
+  };
+  try {
+    const path = req.url.split("?")[0],
+      post = req.method === "POST";
+    if (path === "/health") return send({ ok: true, sync });
+    if (Object.hasOwn(assets, path)) {
+      const file = assets[path];
+      res.setHeader(
+        "Content-Type",
+        { js: "text/javascript", css: "text/css", html: "text/html" }[
+          file.split(".")[1]
+        ] + "; charset=utf-8",
+      );
+      return res.end(readFileSync("public/" + file));
+    }
+    const ops = path.startsWith("/api/ops/");
+    if (
+      ops &&
+      password &&
+      req.headers.authorization !==
+        "Basic " + Buffer.from("ops:" + password).toString("base64")
+    ) {
+      res.setHeader("WWW-Authenticate", 'Basic realm="Rescue desk"');
+      return send({}, 401);
+    }
+    if (post && !req.headers["content-type"]?.startsWith("application/json"))
+      return send({}, 415);
+    req.setEncoding("utf8");
+    let raw = "";
+    for await (const chunk of req) {
+      raw += chunk;
+      if (raw.length > 8192) return send({}, 413);
+    }
+    const b = JSON.parse(raw || "{}");
+    if (ops && path === "/api/ops/list") {
+      const all = Array.from(cases.values()).filter((c) => c.key === key);
+      const outbound = all.reduce(
+        (s, c) =>
+          s + c.events.filter((e) => ["agent", "ops"].includes(e.role)).length,
+        0,
+      );
+      const cost =
+        outbound * Number(env.MESSAGE_INR || 0) + Number(env.FIXED_INR || 0);
+      return send({ sync, items: all.map(info), cost });
+    }
+    const evaluation =
+      env.ENABLE_EVAL === "true" && path.startsWith("/api/eval/conversations");
+    if (evaluation && post && path === "/api/eval/conversations") {
+      const { awb, tms_api_key: k } = b;
+      if (typeof k !== "string" || !k || !/^[-\w]{3,80}$/.test(awb))
+        return send({}, 400);
+      const { data } = await client(k).request(
+        "ndr?awb=" + encodeURIComponent(awb),
+      );
+      const event = data.find((e) => e.awb === awb);
+      if (!event || event.status === "closed") return send({}, 404);
+      const c = await add(event, k);
+      return send({
+        conversation_id: c.id,
+        messages: c.muted ? [] : messages(c, 0).slice(0, 1),
+      });
+    }
+    const match = path.match(
+      /^\/api\/(ops|chat|eval\/conversations)\/([a-f0-9-]+)(\/messages)?$/,
+    );
+    const c = cases.get(match?.[2]);
+    if (
+      !c ||
+      (ops && c.key !== key) ||
+      (match[1] === "eval/conversations" && (!evaluation || !post || !match[3]))
+    )
+      return send({}, 404);
+    if (!post)
+      return send({
+        ...info(c),
+        events: ops ? c.events : c.events.filter((e) => e.role !== "system"),
+      });
+    const mode = ops ? b.mode : "customer";
+    if (ops && !["take", "release", "ops"].includes(mode)) return send({}, 400);
+    if (
+      !["take", "release"].includes(mode) &&
+      (typeof b.text !== "string" || !b.text.trim() || b.text.length > 1500)
+    )
+      return send({}, 400);
+    return send(
+      await serial(c.id, async () => {
+        const n = c.events.length;
+        await handle(c, client(c.key), save, b.text?.trim(), mode);
+        return { messages: messages(c, n) };
+      }),
+    );
+  } catch (e) {
+    send(
+      { error: "Request could not be completed" },
+      e instanceof SyntaxError ? 400 : e.status || 502,
+    );
+  }
+}).listen(Number(env.PORT || 3090), password ? "0.0.0.0" : "127.0.0.1", () =>
+  console.log("Rescue desk listening"),
+);

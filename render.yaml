@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: relay-ndr-rescue
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm test
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: ENABLE_EVAL
+        value: "true"
+      - key: AUTO_SANDBOX
+        value: "true"
+      - key: OPS_PASSWORD
+        generateValue: true
+      - key: DATA_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: relay-pilot-db
+          property: connectionString
+databases:
+  - name: relay-pilot-db
+    plan: free
+    region: singapore
+    ipAllowList: []

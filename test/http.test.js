@@ -1,0 +1,87 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer } from "node:net";
+
+async function launch(t, enabled) {
+  const dir = mkdtempSync(join(tmpdir(), "relay-"));
+  const fixture = join(dir, "fake.mjs");
+  writeFileSync(
+    fixture,
+    `
+ let writes=0
+ globalThis.fetch=async(url,opts)=>{
+ if(opts.headers.Authorization!=='Bearer demo')return new Response('',{status:401})
+ if(url.includes('ndr?awb=ABC123'))return Response.json({data:[{awb:'ABC123',brand:'Test',customer:{preferred_language:'en'},address:{city:'Pune'},ndr_id:'N101',reason_code:'COD_NOT_READY'}]})
+ if(url.endsWith('/payment-mode')&&++writes===1)return Response.json({ok:true})
+ return new Response('',{status:409})
+ }`,
+  );
+  const probe = createServer().listen(0, "127.0.0.1");
+  await once(probe, "listening");
+  const port = probe.address().port;
+  probe.close();
+  await once(probe, "close");
+  const child = spawn(process.execPath, ["--import", fixture, "server.js"], {
+    env: {
+      PATH: process.env.PATH,
+      PORT: String(port),
+      ENABLE_EVAL: String(enabled),
+      TMS_KEY: "demo",
+      POLL: "false",
+      DB_PATH: join(dir, "data.sqlite"),
+      OPS_PASSWORD: "test",
+      DATA_SECRET: "unit",
+    },
+  });
+  t.after(() => {
+    child.kill();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  await Promise.race([
+    once(child.stdout, "data"),
+    once(child, "exit").then(() => {
+      throw Error("startup failed");
+    }),
+  ]);
+  return (path, body, auth = false) =>
+    fetch("http://127.0.0.1:" + port + "/api/" + path, {
+      headers: {
+        "Content-Type": "application/json",
+        ...(auth
+          ? {
+              Authorization:
+                "Basic " + Buffer.from("ops:test").toString("base64"),
+            }
+          : {}),
+      },
+      method: body ? "POST" : "GET",
+      body: JSON.stringify(body),
+    });
+}
+const path = "eval/conversations",
+  start = { awb: "ABC123", tms_api_key: "demo" };
+test("eval flag off rejects start", async (t) => {
+  const api = await launch(t, false);
+  assert.equal((await api(path, start)).status, 404);
+});
+test("exact hooks, duplicate starts, concurrent confirmation and private ops", async (t) => {
+  const api = await launch(t, true);
+  const begin = async () => (await api(path, start)).json();
+  const [a, b] = await Promise.all([begin(), begin()]);
+  assert.equal(a.conversation_id, b.conversation_id);
+  assert.match(a.messages[0].text, /online/);
+  const message = async (text) =>
+    (await api(path + "/" + a.conversation_id + "/messages", { text })).json();
+  assert.match((await message("pay online")).messages[0].text, /confirm/);
+  const results = await Promise.all([message("yes"), message("yes")]);
+  assert.equal(results.flatMap((r) => r.messages).length, 1);
+  assert.equal((await api("ops/list")).status, 401);
+  const list = await (await api("ops/list", undefined, true))?.json();
+  assert.equal(list.items[0].state, "Rescued");
+  assert.doesNotMatch(JSON.stringify(list), /demo/);
+});

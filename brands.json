@@ -1,0 +1,8 @@
+{
+  "Wakefit": {
+    "greeting": "Namaste!",
+    "language": "hinglish",
+    "allowed": ["reattempt", "address_update", "rto", "prepaid"]
+  },
+  "boAt": { "greeting": "👋", "language": "en" }
+}

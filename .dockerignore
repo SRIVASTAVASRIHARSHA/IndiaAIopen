@@ -1,0 +1,6 @@
+**
+!*.js
+!package*.json
+!brands.json
+!public
+!public/**

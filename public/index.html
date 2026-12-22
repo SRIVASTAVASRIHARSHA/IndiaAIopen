@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Relay · Delivery rescue</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <b class="logo"
+          ><svg viewBox="0 0 32 32" width="32" height="32">
+            <rect width="32" height="32" rx="10" fill="#5145e5" />
+            <path
+              d="M7 11h12l-4-4m10 14H13l4 4M19 11l-4 4m-2 6 4-4"
+              fill="none"
+              stroke="white"
+              stroke-width="2.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            /></svg
+          >Relay</b
+        ><span class="divider"></span>Dellivery <span class="muted">/</span> NDR
+        operations <span class="live" id="sync">Connecting</span
+        ><b class="avatar">OP</b>
+      </div>
+    </header>
+    <main>
+      <section id="desk">
+        <div class="row title">
+          <div>
+            <small>LAST MILE &nbsp; / &nbsp; OPERATIONS</small>
+            <h1>Rescue desk</h1>
+          </div>
+          <span id="clock"></span>
+        </div>
+        <div id="metrics"></div>
+      </section>
+      <div class="layout">
+        <section class="panel" id="queue">
+          <div class="row pad">
+            <h2>Shipments <span id="count"></span></h2>
+            <select id="status" aria-label="Filter status">
+              <option value="">All statuses</option>
+              <option>Human</option>
+              <option>Active</option>
+              <option>Rescued</option>
+              <option>Returned</option>
+              <option>Closed</option>
+              <option>Opted out</option>
+            </select>
+          </div>
+          <div class="row filters">
+            <input
+              type="search"
+              id="query"
+              placeholder="Search AWB, city or brand"
+              aria-label="Search shipments"
+            /><select id="reason" aria-label="Filter issue">
+              <option value="">All issues</option>
+            </select>
+          </div>
+          <div id="list"></div>
+          <div class="row pager">
+            <span id="page"></span
+            ><button id="prev" aria-label="Previous page">←</button
+            ><button id="next" aria-label="Next page">→</button>
+          </div>
+        </section>
+        <section class="panel" id="detail">
+          <div id="identity"></div>
+          <div class="tabs">
+            <button id="conversation" class="selected">Conversation</button
+            ><button id="timeline">Timeline</button
+            ><a id="preview" target="_blank" rel="noopener">Customer chat ↗</a>
+          </div>
+          <div id="thread"></div>
+          <div id="controls">
+            <button id="take">Take over</button>
+            <form id="composer">
+              <input
+                id="message"
+                maxlength="1500"
+                autocomplete="off"
+                required
+                placeholder="Write a message…"
+                aria-label="Message"
+              /><button class="primary">Send ↑</button>
+            </form>
+          </div>
+        </section>
+      </div>
+      <p id="error" role="alert"></p>
+    </main>
+  </body>
+</html>
