@@ -76,7 +76,11 @@ function metrics(cost) {
     ["Resolved", num(n), num(n - rescued) + " returned", "M4 12l5 5L20 6"],
     [
       "Rescue rate",
-      items.length ? ((100 * rescued) / items.length).toFixed(1) + "%" : "—",
+      items.length
+        ? ((100 * rescued) / items.length).toFixed(
+            rescued * 100 < items.length ? 2 : 1,
+          ) + "%"
+        : "—",
       num(rescued) +
         " rescued" +
         (rescued ? " · ₹" + (cost / rescued).toFixed(2) + " each (est.)" : ""),
@@ -177,7 +181,8 @@ async function refresh(full = true) {
   }
 }
 async function act(mode, text) {
-  if (busy) return;
+  if (busy || detail?.id !== id || (chat && location.hash.slice(1) !== id))
+    return;
   busy = true;
   $("error").textContent = "";
   $("message").disabled = true;
@@ -210,6 +215,13 @@ for (const k of ["prev", "next"])
 $("list").onclick = (e) => {
   const row = e.target.closest("button");
   if (!row || busy) return;
+  $("identity").replaceChildren();
+  $("thread").replaceChildren();
+  $("preview").removeAttribute("href");
+  $("take").hidden = true;
+  $("composer").hidden = true;
+  detail = null;
+  last = "";
   id = row.dataset.id;
   location.hash = id;
   $("message").value = "";
@@ -222,13 +234,23 @@ for (const k of ["timeline", "conversation"])
     timeline = k === "timeline";
     $("timeline").classList.toggle("selected", timeline);
     $("conversation").classList.toggle("selected", !timeline);
-    if (detail) draw(detail);
+    if (detail?.id === id) draw(detail);
   };
 $("take").onclick = () => act(detail.state === "Human" ? "release" : "take");
 $("composer").onsubmit = (e) => {
   e.preventDefault();
   if ($("message").value.trim()) act("ops", $("message").value);
 };
+// A new fragment can point to another customer even without a full navigation.
+// Clear the old transcript and draft before accepting any further input.
+window.addEventListener("hashchange", () => {
+  if (location.hash.slice(1) !== id) {
+    $("thread").replaceChildren();
+    $("message").value = "";
+    $("controls").hidden = true;
+    location.reload();
+  }
+});
 refresh();
 setInterval(() => {
   if (!busy) refresh();
