@@ -2,6 +2,7 @@ import { storage } from "./storage.js";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import crypto from "node:crypto";
+import { promisify } from "node:util";
 import { client } from "./tms.js";
 import { start, handle, hash, tick, commit } from "./workflow.js";
 import brands from "./brands.json" with { type: "json" };
@@ -13,10 +14,22 @@ const db = await storage(env);
 const cases = new Map(),
   refs = new Map(),
   locks = new Map(),
-  users = new Map(password ? [["ops", password]] : []),
+  users = new Map(),
   sessions = new Map();
+const derive = promisify(crypto.scrypt);
+const admin = {username:"ops", role:"admin"};
+const attempts = new Map();
+setInterval(() => {
+  for (const [id,s] of sessions) if (s.until <= Date.now()) sessions.delete(id);
+  attempts.clear();
+}, 60000).unref();
+if (env.RENDER && !env.DATABASE_URL) throw Error("Persistent database required");
 let key = env.TMS_KEY;
 for (const { ref: r, data: c } of db.entries) {
+  if (r.startsWith("user:")) {
+    users.set(c.username,c);
+    continue;
+  }
   if (r === "sandbox") {
     key ||= c.key;
     continue;
@@ -147,9 +160,15 @@ createServer(async (req, res) => {
       return res.end(readFileSync("public/" + file));
     }
     const ops = path.startsWith("/api/ops/");
-    const basic = req.headers.authorization ===
+    const basic = password && req.headers.authorization ===
       "Basic " + Buffer.from("ops:" + password).toString("base64");
-    const sid = (req.headers.cookie || "").match(/relay_session=([^;]+)/)?.[1];
+    const sid = (req.headers.cookie || "").match(/(?:^|;\s*)relay_session=([^;]+)/)?.[1];
+    const session = sessions.get(sid);
+    const account = basic ? admin : session?.until > Date.now() ?
+      (session.username === "ops" ? admin : users.get(session.username)) :
+      !password ? admin : null;
+    const cookie = (token, seconds) => res.setHeader("Set-Cookie",
+      `relay_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${seconds}${env.RENDER ? "; Secure" : ""}`);
     if (post && !req.headers["content-type"]?.startsWith("application/json"))
       return send({}, 415);
     req.setEncoding("utf8");
@@ -159,22 +178,53 @@ createServer(async (req, res) => {
       if (raw.length > 8192) return send({}, 413);
     }
     const b = JSON.parse(raw || "{}");
-    if (post && path === "/api/auth/signup") {
-      if (typeof b.username !== "string" || !/^[a-zA-Z0-9_]{3,24}$/.test(b.username) || typeof b.password !== "string" || b.password.length < 8)
-        return send({ error: "Use a 3–24 character username and password of at least 8 characters." }, 400);
-      if (users.has(b.username)) return send({ error: "That username is already registered." }, 409);
-      users.set(b.username, b.password);
-      const token = crypto.randomUUID(); sessions.set(token, b.username);
-      res.setHeader("Set-Cookie", `relay_session=${token}; HttpOnly; SameSite=Lax; Path=/`);
-      return send({ ok: true, username: b.username });
+    if(post && path === "/api/auth/logout"){
+      sessions.delete(sid);
+      cookie("",0);
+      return send({ok:true});
     }
-    if (post && path === "/api/auth/login") {
-      if (!users.has(b.username) || users.get(b.username) !== b.password) return send({ error: "Incorrect username or password." }, 401);
-      const token = crypto.randomUUID(); sessions.set(token, b.username);
-      res.setHeader("Set-Cookie", `relay_session=${token}; HttpOnly; SameSite=Lax; Path=/`);
-      return send({ ok: true, username: b.username });
+    if(post && ["/api/auth/signup","/api/auth/login"].includes(path)){
+      const signup = path.endsWith("signup");
+      const username = typeof b.username === "string" ? b.username.trim().toLowerCase() : "";
+      if(!/^[a-z0-9_]{3,24}$/.test(username) || typeof b.password !== "string" ||
+        !b.password || b.password.length>256 || (signup && b.password.length<8))
+        return send({error:"Use 3–24 letters, digits or underscores and an 8–256 character password."},400);
+      const ip = req.socket.remoteAddress;
+      attempts.set(ip,(attempts.get(ip)||0)+1);
+      if(attempts.get(ip)>30) return send({error:"Please retry in a minute."},429);
+      return await serial("user:"+username,async()=>{
+        let user = users.get(username);
+        if(signup){
+          if(user || username==="ops") return send({error:"Username already registered."},409);
+          const salt=crypto.randomBytes(16).toString("hex");
+          user={username,salt,digest:(await derive(b.password,salt,64)).toString("hex"),role:"pending"};
+          await db.write("user:"+username,"user:"+username,user);
+          users.set(username,user);
+        }else if(username==="ops" ? !password || password!==b.password :
+          !user || !crypto.timingSafeEqual(await derive(b.password,user.salt,64),Buffer.from(user.digest,"hex")))
+          return send({error:"Incorrect username or password."},401);
+        sessions.delete(sid);
+        const token=crypto.randomUUID();
+        sessions.set(token,{username,until:Date.now()+43200000});
+        cookie(token,43200);
+        return send({ok:true,username,role:user?.role || "admin"});
+      });
     }
-    if (ops && password && !basic && !sessions.has(sid)) return send({}, 401);
+    if(ops && !account) return send({},401);
+    if(ops && account.role==="pending") return send({pending:true},403);
+    const isAdmin=account?.role==="admin";
+    if(ops && !isAdmin && ["/api/ops/demo","/api/ops/users","/api/ops/report"].includes(path)) return send({},403);
+    if(path==="/api/ops/users"){
+      if(post){
+        if(!users.has(b.username)||!["operator","pending"].includes(b.role))return send({},400);
+        await serial("user:"+b.username,async()=>{
+          const user={...users.get(b.username),role:b.role};
+          await db.write("user:"+b.username,"user:"+b.username,user);
+          users.set(b.username,user);
+        });
+      }
+      return send({users:Array.from(users.values(),({username,role})=>({username,role}))});
+    }
     if (ops && post && path === "/api/ops/demo") {
       if (!key) return send({}, 503);
       if (
@@ -202,7 +252,7 @@ createServer(async (req, res) => {
       const c = await add(event, key);
       return send({ id: c.id });
     }
-    if (ops && path === "/api/ops/list") {
+    if (ops && ["/api/ops/list","/api/ops/report"].includes(path)) {
       const all = Array.from(cases.values()).filter((c) => c.key === key);
       const outbound = all.reduce(
         (s, c) =>
@@ -211,7 +261,7 @@ createServer(async (req, res) => {
       );
       const cost =
         outbound * Number(env.MESSAGE_INR || 0) + Number(env.FIXED_INR || 0);
-      return send({ sync, items: all.map(info), cost });
+      return send({ sync, items: all.map(info), cost:isAdmin?cost:undefined, role:account.role,username:account.username });
     }
     const evaluation =
       env.ENABLE_EVAL === "true" && path.startsWith("/api/eval/conversations");

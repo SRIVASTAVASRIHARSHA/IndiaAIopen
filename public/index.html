@@ -17,7 +17,7 @@
         <nav aria-label="Workspace">
           <button id="inbox" aria-current="page">
             <i data-icon="inbox"></i>Rescue desk</button
-          ><button id="dashboard">
+          ><button id="dashboard" hidden>
             <i data-icon="chart"></i>Admin dashboard
           </button>
         </nav>
@@ -31,7 +31,7 @@
         >
           <i data-icon="keyboard"></i>
         </button>
-        <span class="profile" title="Operations team">OP</span>
+        <button id="logout" hidden>Sign out</button>
       </div>
     </header>
     <main>
@@ -42,6 +42,7 @@
           <p id="asof"></p>
         </div>
         <div class="row actions">
+          <button id="team">Manage operators</button>
           <button class="primary" id="new">
             <i data-icon="box"></i>New demo shipment</button
           ><button id="export">
@@ -211,10 +212,21 @@
         </button>
       </form>
     </dialog>
+    <dialog id="members" class="auth-dialog">
+      <h2>Operator access</h2>
+      <p>Only approve usernames you have verified with your team.</p>
+      <div id="accounts"></div>
+      <button id="doneTeam">Done</button>
+    </dialog>
+    <dialog id="waiting" class="auth-dialog">
+      <h2>Waiting for admin approval</h2>
+      <p>Your account is saved. Ask your administrator to approve your username under Manage operators. This page checks automatically.</p>
+      <button id="leave">Sign out</button>
+    </dialog>
     <dialog id="auth" class="auth-dialog">
       <div class="auth-mark">Relay</div>
       <h2 id="authTitle">Create your Relay account</h2>
-      <p id="authLead">Sign up once to open the operations workspace.</p>
+      <p id="authLead">Create an operator account for admin approval.</p>
       <form id="authForm">
         <label>Username<input id="authUser" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" /></label>
         <label>Password<input id="authPass" type="password" autocomplete="new-password" required minlength="8" /></label>

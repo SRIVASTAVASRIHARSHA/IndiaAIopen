@@ -56,7 +56,7 @@ async function launch(t, enabled) {
     fetch("http://127.0.0.1:" + port + "/api/" + path, {
       headers: {
         "Content-Type": "application/json",
-        ...(auth
+        ...(typeof auth==="string" ? {Cookie:auth} : auth
           ? {
               Authorization:
                 "Basic " + Buffer.from("ops:test").toString("base64"),
@@ -69,6 +69,25 @@ async function launch(t, enabled) {
 }
 const path = "eval/conversations",
   start = { awb: "ABC123", tms_api_key: "demo" };
+test("operator approval, restrictions, suspension, login and logout",async t=>{
+  const api=await launch(t,false);
+  const body={username:"tester",password:"test-password",role:"admin"};
+  const signup=await api("auth/signup",body);
+  const cookie=signup.headers.get("set-cookie").split(";")[0];
+  assert.equal((await signup.json()).role,"pending");
+  assert.equal((await api("ops/list",undefined,cookie)).status,403);
+  assert.equal((await api("auth/signup",body)).status,409);
+  assert.equal((await api("ops/users",{username:"tester",role:"operator"},true)).status,200);
+  assert.equal((await (await api("ops/list",undefined,cookie)).json()).role,"operator");
+  for(const path of ["ops/users","ops/demo","ops/report"])
+    assert.equal((await api(path,{},cookie)).status,403);
+  await api("auth/logout",{},cookie);
+  assert.equal((await api("ops/list",undefined,cookie)).status,401);
+  const login=await api("auth/login",body);
+  assert.equal(login.status,200);
+  await api("ops/users",{username:"tester",role:"pending"},true);
+  assert.equal((await api("ops/list",undefined,login.headers.get("set-cookie").split(";")[0])).status,403);
+});
 test("eval flag off rejects start", async (t) => {
   const api = await launch(t, false);
   assert.equal((await api(path, start)).status, 404);

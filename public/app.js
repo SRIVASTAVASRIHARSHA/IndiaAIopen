@@ -131,11 +131,36 @@ const toast = (t) => {
   toastTimer = setTimeout(() => ($("notice").hidden = true), 2600);
 };
 let authMode = "signup";
+let role;
+for(const id of ["auth","waiting"]) $(id).oncancel=e=>e.preventDefault();
+$("leave").onclick=$("logout").onclick=async()=>{
+  const r=await fetch("/api/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  if(r.ok) location.replace("/");
+};
+$("doneTeam").onclick=()=>$("members").close();
+async function team(data){
+  try{
+    const r=await api("users",data);
+    $("accounts").replaceChildren(...r.users.map(u=>{
+      const row=document.createElement("p"),button=document.createElement("button");
+      row.textContent=u.username+" · "+u.role+" ";
+      button.textContent=u.role==="pending"?"Approve":"Suspend";
+      button.onclick=()=>team({username:u.username,role:u.role==="pending"?"operator":"pending"});
+      row.append(button);
+      return row;
+    }));
+    if(!r.users.length)$("accounts").textContent="No operator accounts yet.";
+    if(!$("members").open)$("members").showModal();
+  }catch{toast("Could not update operator access.");}
+}
+$("team").onclick=()=>team();
 function openAuth() { if (!$('auth').open) $('auth').showModal(); }
 $("authToggle").onclick = () => {
   authMode = authMode === "signup" ? "login" : "signup";
   $("authTitle").textContent = authMode === "signup" ? "Create your Relay account" : "Sign in to Relay";
-  $("authLead").textContent = authMode === "signup" ? "Sign up once to open the operations workspace." : "Use your Relay workspace credentials to continue.";
+  $("authPass").minLength=authMode==="signup"?8:1;
+  $("authError").textContent="";
+  $("authLead").textContent = authMode === "signup" ? "Create an operator account for admin approval." : "Use your Relay workspace credentials to continue.";
   $("authSubmit").textContent = authMode === "signup" ? "Create account" : "Sign in";
   $("authPass").autocomplete = authMode === "signup" ? "new-password" : "current-password";
   $("authToggle").textContent = authMode === "signup" ? "Already have an account? Sign in" : "New to Relay? Create an account";
@@ -160,7 +185,11 @@ async function api(path, data) {
       : {},
   );
   if (!r.ok) {
-    if (r.status === 401 && !chat) openAuth();
+    if (!chat && [401,403].includes(r.status)) {
+      if(role) location.reload();
+      else if(r.status===401){$("waiting").close();openAuth();}
+      else if(!$("waiting").open)$("waiting").showModal();
+    }
     throw Error(
       r.status === 409
         ? "Message blocked. Check takeover and brand policy."
@@ -473,8 +502,14 @@ async function refresh(full = true) {
   const ticket = ++stamp;
   try {
     if (!chat && full) {
-      const r = await api("list");
+      const r = await api(admin?"report":"list");
       if (ticket !== stamp) return;
+      $("waiting").close();
+      $("auth").close();
+      role=r.role;
+      $("dashboard").hidden=role!=="admin";
+      $("logout").hidden=false;
+      $("logout").textContent=(role==="admin"?"Admin":"Operator")+" · Sign out";
       items = r.items;
       cost = r.cost;
       $("sync").textContent = "TMS · " + r.sync;
@@ -684,7 +719,7 @@ function view(show) {
   metrics();
   if (!admin) refresh(false);
 }
-$("dashboard").onclick = () => view(true);
+$("dashboard").onclick = () => {if(role==="admin")view(true)};
 $("inbox").onclick = () => {
   view(false);
   $("back").click();
@@ -699,7 +734,9 @@ $("admin").onclick = (e) => {
   filter();
   $("back").click();
 };
-$("export").onclick = () => {
+$("export").onclick = async () => {
+  if(role!=="admin")return;
+  await api("report");
   const csv = [
     "Brand,Contacted,Replied,Human,Rescued,Returned,Rescue percentage,Median seconds",
     ...report.map((r) =>
