@@ -3,7 +3,7 @@ import { say, opening } from "./copy.js";
 export const restricted =
   /refund|discount|cashback|free (delivery|shipping)|छूट|मुफ्त|रिफंड|पैसे वापस|தள்ளுபடி|இலவச|பணம் திரும்ப|రిఫండ్|డిస్కౌంట్|ఉచిత|తగ్గింపు/i;
 export const stop = (t) =>
-  /^stop(?:\s|$|[.! ,])/i.test(t) ||
+  /^\s*(?:please\s+)?stop(?:\s|$|[.! ,])/i.test(t) ||
   /unsubscribe|opt[ -]?out|stop (?:sending|messaging|texting)|do not (contact|message)|message.*band karo|मैसेज बंद|संदेश बंद|செய்தி அனுப்ப வேண்டாம்|మెసేజ్ పంపొద్దు|సందేశాలు ఆపండి/i.test(
     t,
   );
@@ -112,6 +112,22 @@ export async function decide(c, raw, check, now = Date.now()) {
     c.state = "Human";
     return reply("ops");
   }
+  // Payment disputes need reconciliation. Never ask the customer to pay twice.
+  if (/\b(?:already paid|paid (?:already|online|via|by)|payment (?:done|completed))\b/.test(t)) {
+    delete c.draft;
+    c.state = "Human";
+    return reply("ops");
+  }
+  const periods = [
+    /morning|subah|सुबह|காலை|ఉదయం|పొద్దున/,
+    /afternoon|noon|dopahar|dophar|दोपहर|மதியம்|మధ్యాహ్నం/,
+    /evening|shaam|sham|शाम|மாலை|సాయంత్రం/,
+  ];
+  if (periods.filter(pattern => pattern.test(t)).length > 1) {
+    delete c.draft;
+    delete c.when;
+    return reply("slot");
+  }
   if (c.draft && yes.test(t)) {
     if (c.draft.action === "reattempt" && !valid(c.draft.data.date, now)) {
       delete c.draft;
@@ -135,7 +151,7 @@ export async function decide(c, raw, check, now = Date.now()) {
     return { text: opening(c) };
   }
   if (
-    /(?:don't|do not|mat) cancel|cancel mat|don't return|do not return|रद्द मत|రద్దు చేయకండి|వెనక్కి పంపకండి/.test(
+    /(?:don't|do not|mat)(?: want to)? cancel|cancel mat|don't return|do not return|रद्द मत|రద్దు చేయకండి|వెనక్కి పంపకండి/.test(
       t,
     )
   )
@@ -162,13 +178,7 @@ export async function decide(c, raw, check, now = Date.now()) {
   if (/cricket|match|score|recommend|मैच|மேட்ச்|weather|joke/.test(t))
     return reply("redirect", " " + opening(c));
   const date = dateOf(t, now);
-  const slot = /morning|subah|सुबह|காலை|ఉదయం|పొద్దున/.test(t)
-    ? "morning"
-    : /afternoon|noon|dopahar|dophar|दोपहर|மதியம்|మధ్యాహ్నం/.test(t)
-      ? "afternoon"
-      : /evening|shaam|sham|शाम|மாலை|సాయంత్రం/.test(t)
-        ? "evening"
-        : null;
+  const slot = ["morning", "afternoon", "evening"][periods.findIndex(pattern => pattern.test(t))] || null;
   if (/next week|next month|अगले हफ्ते|அடுத்த வாரம்|వచ్చే వారం/.test(t)) {
     delete c.when;
     return reply("invalid");

@@ -325,6 +325,7 @@ function analytics(s) {
  <section class="panel breakdown"><div class="row"><h2>Brand performance</h2><small>${num(brands.length)} brands</small></div><div class="tablewrap"><table><thead><tr>${["Brand", "Contacted", "Replied", "Human", "Rescued", "Returned", "Rescue rate", "Median time"].map((t) => "<th>" + t + "</th>").join("")}</tr></thead><tbody>${report.map((r) => `<tr><td><button data-filter="brandFilter" data-value="${esc(r.brand)}">${mark(r.brand)}${esc(r.brand)}</button></td>${[r.total, r.replied, r.human, r.rescued, r.returned].map((n) => "<td>" + num(n) + "</td>").join("")}<td>${pct(r.rescued, r.total)}</td><td>${r.median === null ? "—" : duration(r.median)}</td></tr>`).join("")}</tbody></table></div><p>Rescues count accepted re-attempt, address and payment updates. Final delivery requires a courier scan.</p></section>`;
   set("admin", html);
   const recent = [...items].sort((a,b)=>b.updated-a.updated).slice(0,5);
+  $("benchResult").textContent = `${num(s.rescued)} rescues across ${num(s.total)} contacted shipments. These are workflow outcomes. Final delivery and avoided returns require carrier follow-up.`;
   set("insights", `<div class="funnel"><h2>Recovery breakdown</h2>${[
     ["Reply rate",s.replied,s.total,"contacted"],
     ["Resolved after reply",s.resolved,s.replied,"replies"],
@@ -750,6 +751,7 @@ function view(show) {
   admin = show;
   $("tour").hidden=!show || role!=="judge";
   $("insights").hidden=!show;
+  $("benchmarks").hidden=!show;
   $("work").hidden = admin;
   $("admin").hidden = $("overview").hidden = !admin;
   $("dashboard").setAttribute("aria-current", admin ? "page" : "false");
@@ -911,4 +913,14 @@ setInterval(() => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && !busy) refresh();
 });
+
+function estimateSavings() {
+  const input = $("avoided");
+  const n = input.valueAsNumber;
+  $("savings").textContent = input.validity.valid && Number.isInteger(n)
+    ? `₹${num(n * 150)} – ₹${num(n * 200)} gross monthly savings`
+    : "Enter a whole number from 0 to 1 crore.";
+}
+$("avoided").addEventListener("input", estimateSavings);
+estimateSavings();
 }

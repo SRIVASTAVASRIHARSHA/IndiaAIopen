@@ -61,6 +61,28 @@
       </section>
       <section id="metrics" aria-label="All shipment metrics"></section>
       <section id="insights" class="panel" hidden></section>
+      <section id="benchmarks" class="panel" hidden aria-labelledby="benchTitle">
+        <h2 id="benchTitle">Last-mile benchmarks</h2>
+        <p>Where Relay fits after a delivery fails. Company figures describe different networks and periods. None measures COD recovery.</p>
+        <div class="benchGrid">
+          <article><h3>Amazon India</h3><strong>550M+</strong>Prime products delivered same or next day in India during 2025
+            <p>Address models turn unstructured text into map coordinates. Relay asks the customer for corrections and checks pincode coverage.</p>
+            <a href="https://www.aboutamazon.in/news/operations/amazon-india-delivery-network-explained" target="_blank" rel="noopener noreferrer">Amazon operations ↗</a></article>
+          <article><h3>Flipkart · eKart</h3><strong>Nearly 100M</strong>shipments per month at the time of the service launch announcement
+            <p>eKart automates sorting by PIN and supports COD and QR payments. Relay records a confirmed request to switch payment mode.</p>
+            <a href="https://stories.flipkart.com/announcement/flipkart-s-supply-chain-arm-e-kart-logistics-to-offer-comprehensive-supply-chain-solutions-for-businesses-aims-to-power-the-engines-of-commerce-in-india" target="_blank" rel="noopener noreferrer">Flipkart announcement ↗</a></article>
+          <article><h3>Alibaba · Cainiao</h3><strong>5M+</strong>cross-border and international parcels per day on average in FY2024
+            <p>Cainiao connects logistics across borders. Relay handles a narrower task, sending confirmed delivery instructions back to a carrier.</p>
+            <a href="https://www.alibabagroup.com/en-US/about-alibaba-businesses-1747836787297878016" target="_blank" rel="noopener noreferrer">Alibaba profile ↗</a></article>
+        </div>
+        <h3>Relay · Current workspace</h3>
+        <p id="benchResult"></p>
+        <details><summary>Estimate the value of a pilot</summary>
+          <label>Confirmed returns avoided per month <input id="avoided" type="number" min="0" max="10000000" step="1" value="100"></label>
+          <output id="savings" for="avoided"></output>
+          <p>Scenario using ₹150–₹200 per return from the client brief, before messaging and retry costs. Measure the difference in final returns between randomized groups receiving manual calls and Relay, with equal follow-up.</p>
+        </details>
+      </section>
       <section id="admin" hidden></section>
       <div id="work">
         <section class="panel" id="queue">

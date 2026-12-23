@@ -194,3 +194,20 @@ test("Telugu proposals, corrections, confirmation and consent", async () => {
   assert.equal((await ask("డిస్కౌంట్ ఇస్తారా")).kind, "no_promise");
   assert.equal((await ask("సందేశాలు ఆపండి")).write, "opt_out");
 });
+test("ambiguous corrections clear the previous proposal", async () => {
+  for (const text of ["not tomorrow morning, tomorrow evening", "कल सुबह नहीं, शाम को", "நாளை காலை வேண்டாம், மாலை வேண்டும்", "kal subah nahi, shaam ko", "I do not want to cancel, deliver tomorrow morning"]) {
+    const c = fresh();
+    await decide(c, "tomorrow morning", yes, now);
+    assert.ok(c.draft);
+    const result = await decide(c, text, yes, now);
+    assert.ok(result.text);
+    assert.equal(c.draft, undefined);
+    assert.equal((await decide(c, "yes", yes, now)).write, undefined);
+  }
+});
+test("payment disputes and polite opt-outs", async () => {
+  const c = fresh();
+  await decide(c, "I already paid online", yes, now);
+  assert.equal(c.state, "Human");
+  assert.equal((await decide(c, "Please STOP", yes, now)).write, "opt_out");
+});
