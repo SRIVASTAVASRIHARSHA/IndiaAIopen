@@ -149,6 +149,8 @@ const messages = (c, n) =>
     .map(({ text }) => ({ text }));
 const assets = {
   "/": "index.html",
+  "/admin": "index.html",
+  "/account": "index.html",
   "/chat": "index.html",
   "/app.js": "app.js",
   "/style.css": "style.css",
@@ -165,7 +167,10 @@ createServer(async (req, res) => {
     res.end(JSON.stringify(data));
   };
   try {
-    const path = req.url.split("?")[0],
+    const rawPath = req.url.split("?")[0],
+      demo = rawPath.startsWith("/api/demo/") || rawPath==="/api/auth/judge",
+      privateRoute = rawPath.startsWith("/api/admin/"),
+      path = rawPath.replace(/^\/api\/(demo|admin)\//,"/api/ops/"),
       post = req.method === "POST";
     if (path === "/health") return send({ ok: true, sync });
     if (Object.hasOwn(assets, path)) {
@@ -181,13 +186,15 @@ createServer(async (req, res) => {
     const ops = path.startsWith("/api/ops/");
     const basic = password && req.headers.authorization ===
       "Basic " + Buffer.from("ops:" + password).toString("base64");
-    const sid = (req.headers.cookie || "").match(/(?:^|;\s*)relay_session=([^;]+)/)?.[1];
+    const cookies = (req.headers.cookie || "").split(/;\s*/);
+    const getCookie = name=>cookies.find(v=>v.startsWith(name+"="))?.slice(name.length+1);
+    const sid = getCookie(demo ? "relay_demo" : "relay_session");
     const session = sessions.get(sid);
     const account = session?.until > Date.now() ?
       (session.guest ?? (session.username === "ops" ? admin : users.get(session.username))) :
-      basic || !password ? admin : null;
+      basic ? admin : null;
     const cookie = (token, seconds) => res.setHeader("Set-Cookie",
-      `relay_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${seconds}${env.RENDER ? "; Secure" : ""}`);
+      `${demo?"relay_demo":"relay_session"}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${seconds}${env.RENDER ? "; Secure" : ""}`);
     if (post && !req.headers["content-type"]?.startsWith("application/json"))
       return send({}, 415);
     req.setEncoding("utf8");
@@ -204,6 +211,7 @@ createServer(async (req, res) => {
       return send({ok:true});
     }
     if(post && path==="/api/auth/judge"){
+      if(session?.guest && session.until>Date.now())return send({role:"judge"});
       if(judges.size>=100)return send({error:"Demo capacity reached. Try again later."},429);
       const guest={username:"judge",role:"judge",workspace:await sandbox(true)};
       const token=crypto.randomUUID();
@@ -245,6 +253,8 @@ createServer(async (req, res) => {
       });
     }
     if(ops && !account) return send({},401);
+    if(ops && demo && account.role!=="judge")return send({},401);
+    if(privateRoute && account.role!=="admin")return send({},401);
     if(ops && account.role==="suspended") return send({suspended:true},403);
     const isAdmin=account?.role==="admin";
     if(ops && !isAdmin && !account.workspace) return send({},403);

@@ -7,7 +7,9 @@ if (location.protocol === "file:") {
 function startRelay() {
 const $ = (id) => document.getElementById(id);
 const chat = location.pathname === "/chat",
-  base = chat ? "/api/chat/" : "/api/ops/";
+  demo = location.pathname === "/",
+  privateRoute = location.pathname === "/admin",
+  base = chat ? "/api/chat/" : demo ? "/api/demo/" : privateRoute ? "/api/admin/" : "/api/ops/";
 const icons = {
   inbox: "M4 4h16l2 10v5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-5z M2 14h6l1 3h6l1-3h6",
   chart: "M4 20V10h4v10zM10 20V4h4v16zM16 20V8h4v12z",
@@ -134,8 +136,9 @@ let authMode = "signup";
 let role;
 for(const id of ["auth","waiting"]) $(id).oncancel=e=>e.preventDefault();
 $("leave").onclick=$("logout").onclick=async()=>{
+  if(demo){location.assign("/account");return;}
   const r=await fetch("/api/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
-  if(r.ok) location.replace("/");
+  if(r.ok) location.replace(location.pathname);
 };
 $("doneTeam").onclick=()=>$("members").close();
 async function team(data){
@@ -165,25 +168,34 @@ $("authToggle").onclick = () => {
   $("authPass").autocomplete = authMode === "signup" ? "new-password" : "current-password";
   $("authToggle").textContent = authMode === "signup" ? "Already have an account? Sign in" : "New to Relay? Create an account";
 };
-$("judge").onclick=async()=>{
-  $("judge").disabled=true;
-  $("judge").textContent="Preparing demo…";
+if(privateRoute){
+  $("authToggle").click();
+  $("authToggle").hidden=true;
+  $("authTitle").textContent="Administrator sign in";
+  $("authUser").value="ops";
+  $("authUser").readOnly=true;
+}
+async function boot(){
+  if(!demo)return refresh();
+  busy=true;
+  $("sync").textContent="Preparing demo…";
   try{
     const r=await fetch("/api/auth/judge",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
     if(!r.ok)throw Error();
-    location.replace("/");
+    await refresh();
   }catch{
-    $("authError").textContent="Demo unavailable. Please try again.";
-    $("judge").disabled=false;
-    $("judge").textContent="Try Live Demo";
+    $("sync").textContent="Demo unavailable";
+    $("thread").textContent="Could not start the sandbox. Refresh to try again.";
+  }finally{
+    busy=false;
   }
-};
+}
 $("authForm").onsubmit = async (e) => {
   e.preventDefault(); $("authError").textContent = "";
   try {
     const r = await fetch(`/api/auth/${authMode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: $("authUser").value, password: $("authPass").value }) });
     const data = await r.json(); if (!r.ok) throw Error(data.error || "Unable to sign in");
-    $("auth").close(); location.reload();
+    $("auth").close(); location.replace(data.role==="admin"?"/admin":"/account");
   } catch (err) { $("authError").textContent = err.message; }
 };
 async function api(path, data) {
@@ -199,7 +211,8 @@ async function api(path, data) {
   );
   if (!r.ok) {
     if (!chat && [401,403].includes(r.status)) {
-      if(role) location.reload();
+      if(demo){if(role)location.reload();else $("sync").textContent="Refresh to retry";}
+      else if(role) location.reload();
       else if(r.status===401){$("waiting").close();openAuth();}
       else if(!$("waiting").open)$("waiting").showModal();
     }
@@ -519,12 +532,14 @@ async function refresh(full = true) {
       if (ticket !== stamp) return;
       $("waiting").close();
       $("auth").close();
+      const first=!role;
       role=r.role;
+      if(!demo && !privateRoute && role==="admin"){location.replace("/admin");return;}
       $("dashboard").hidden=role==="operator";
       $("team").hidden=role!=="admin";
       $("export").hidden=role!=="admin";
       $("logout").hidden=false;
-      $("logout").textContent=role==="judge"?"Exit demo":(role==="admin"?"Admin":"Operator")+" · Sign out";
+      $("logout").textContent=role==="judge"?"Sign in / Sign up":(role==="admin"?"Admin":"Operator")+" · Sign out";
       items = r.items;
       cost = r.cost;
       $("sync").textContent = "TMS · " + r.sync;
@@ -546,7 +561,8 @@ async function refresh(full = true) {
         id = matches[0].id;
         list();
       }
-      metrics();
+      if(first && demo && !location.hash)view(true);
+      else metrics();
     }
     if (id && !admin) {
       const c = await api(id);
@@ -813,7 +829,7 @@ window.addEventListener("hashchange", () => {
     location.reload();
   }
 });
-refresh();
+boot();
 setInterval(() => {
   if (!busy && !document.hidden) refresh();
 }, 4000);
