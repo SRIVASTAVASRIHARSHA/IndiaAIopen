@@ -1,0 +1,405 @@
+1
+00:00:00,250 --> 00:00:05,322
+A courier reaches the door while you're at
+work. You still want the parcel.
+
+2
+00:00:05,322 --> 00:00:09,650
+All you need is a way to say, please come
+back tomorrow morning.
+
+3
+00:00:10,250 --> 00:00:14,356
+That missed connection matters. In the
+pilot brief, eighteen percent of cash
+
+4
+00:00:14,356 --> 00:00:18,461
+on delivery orders fail on the first
+attempt. A return can cost the brand up
+
+5
+00:00:18,461 --> 00:00:19,650
+to two hundred rupees.
+
+6
+00:00:20,250 --> 00:00:24,681
+Relay gives the customer a second chance.
+We're looking at the live public
+
+7
+00:00:24,681 --> 00:00:29,171
+demo. It opens directly into Analytics,
+with fifteen shipments in a private
+
+8
+00:00:29,171 --> 00:00:29,650
+sandbox.
+
+9
+00:00:30,250 --> 00:00:35,014
+Here’s our starting point. Fifteen
+customers contacted, no replies, and no
+
+10
+00:00:35,014 --> 00:00:39,650
+rescues. Keep an eye on those numbers as
+we work through two deliveries.
+
+11
+00:00:40,250 --> 00:00:43,906
+Let’s choose Telugu and click Run live
+demo. The customer messages are
+
+12
+00:00:43,906 --> 00:00:47,509
+scripted for this walkthrough. The agent
+processes them live, and the
+
+13
+00:00:47,509 --> 00:00:49,650
+transport system is the supplied sandbox.
+
+14
+00:00:50,250 --> 00:00:54,603
+Relay opens a new case for an unreachable
+customer. The first message
+
+15
+00:00:54,603 --> 00:00:59,271
+identifies the brand and the parcel, then
+asks when the courier should try
+
+16
+00:00:59,271 --> 00:00:59,650
+again.
+
+17
+00:01:00,250 --> 00:01:04,528
+The customer replies in Telugu, asking for
+tomorrow morning. Notice what the
+
+18
+00:01:04,528 --> 00:01:08,524
+agent does with that phrase. It turns
+tomorrow into a calendar date and
+
+19
+00:01:08,524 --> 00:01:09,650
+reads the slot back.
+
+20
+00:01:10,250 --> 00:01:14,918
+The customer says yes. Now Relay submits
+the request. The transport system
+
+21
+00:01:14,918 --> 00:01:19,650
+accepts it, and only then does the
+customer receive a booking confirmation.
+
+22
+00:01:20,250 --> 00:01:24,052
+Open the shipment timeline. Here we can
+follow the original failure, the
+
+23
+00:01:24,052 --> 00:01:27,907
+customer’s words, the proposed slot, and
+the transport system’s response,
+
+24
+00:01:27,907 --> 00:01:29,650
+all for the same tracking number.
+
+25
+00:01:30,250 --> 00:01:34,684
+Back in Analytics, the count has moved to
+sixteen shipments and one rescue.
+
+26
+00:01:34,684 --> 00:01:38,822
+That’s six point two five percent. The
+parcel still needs a successful
+
+27
+00:01:38,822 --> 00:01:39,650
+delivery scan.
+
+28
+00:01:40,250 --> 00:01:44,732
+Let’s repeat the exercise in Tamil. We’ll
+use the same workspace, so the
+
+29
+00:01:44,732 --> 00:01:49,090
+first booking stays in the history while
+we open a completely separate
+
+30
+00:01:49,090 --> 00:01:49,650
+shipment.
+
+31
+00:01:50,250 --> 00:01:53,762
+Relay starts in Tamil. The customer asks
+for a morning delivery. The
+
+32
+00:01:53,762 --> 00:01:57,584
+operator can follow the original
+conversation, without having to translate
+
+33
+00:01:57,584 --> 00:01:59,650
+the request into a dispatch instruction.
+
+34
+00:02:00,250 --> 00:02:04,732
+Look for the confirmation question. At
+this point the customer can still
+
+35
+00:02:04,732 --> 00:02:09,214
+correct the proposed slot. The agent waits
+for agreement before making a
+
+36
+00:02:09,214 --> 00:02:09,650
+change.
+
+37
+00:02:10,250 --> 00:02:14,687
+Here comes the reply, yes, in Tamil. The
+system accepts the new attempt. The
+
+38
+00:02:14,687 --> 00:02:18,891
+confirmation in the chat and the
+acceptance in the timeline describe the
+
+39
+00:02:18,891 --> 00:02:19,650
+same booking.
+
+40
+00:02:20,250 --> 00:02:23,750
+Now we have two rescues across seventeen
+shipments. Both customers who
+
+41
+00:02:23,750 --> 00:02:27,550
+replied reached a resolution. That’s a
+useful check on the workflow, but far
+
+42
+00:02:27,550 --> 00:02:29,650
+too small a sample to predict performance.
+
+43
+00:02:30,250 --> 00:02:34,171
+These three measures answer different
+questions. Who replied? How many of
+
+44
+00:02:34,171 --> 00:02:38,200
+those conversations reached an outcome?
+And how many outcomes gave a parcel
+
+45
+00:02:38,200 --> 00:02:39,650
+another chance of delivery?
+
+46
+00:02:40,250 --> 00:02:44,202
+Recent shipment history puts the newest
+activity first. Each row shows the
+
+47
+00:02:44,202 --> 00:02:48,101
+brand, tracking number, original issue,
+outcome and time. Select a row to
+
+48
+00:02:48,101 --> 00:02:49,650
+investigate the conversation.
+
+49
+00:02:50,250 --> 00:02:53,692
+Further down, queue health shows where
+work is waiting. The failure
+
+50
+00:02:53,692 --> 00:02:57,133
+breakdown helps a supervisor decide
+whether to focus on unreachable
+
+51
+00:02:57,133 --> 00:02:59,650
+customers, address problems or cash
+availability.
+
+52
+00:03:00,250 --> 00:03:04,377
+The brand view helps compare workloads. A
+high rescue count might simply
+
+53
+00:03:04,377 --> 00:03:08,504
+mean more shipments. Compare the rates and
+the time to resolution before
+
+54
+00:03:08,504 --> 00:03:09,650
+drawing conclusions.
+
+55
+00:03:10,250 --> 00:03:14,656
+Let’s open the rescue desk. On the left is
+the queue. The conversation sits
+
+56
+00:03:14,656 --> 00:03:18,828
+in the middle. On the right, the operator
+can check the shipment before
+
+57
+00:03:18,828 --> 00:03:19,650
+taking action.
+
+58
+00:03:20,250 --> 00:03:24,229
+Search by tracking number, or narrow the
+queue by brand, language and
+
+59
+00:03:24,229 --> 00:03:28,266
+status. For a hands-on test, create a new
+demo shipment and choose the
+
+60
+00:03:28,266 --> 00:03:29,650
+failure reason yourself.
+
+61
+00:03:30,250 --> 00:03:34,549
+We’ll start with an unreachable customer.
+This time, instead of running the
+
+62
+00:03:34,549 --> 00:03:38,848
+scripted exchange, we’ll open the customer
+chat and handle the conversation
+
+63
+00:03:38,848 --> 00:03:39,650
+from the desk.
+
+64
+00:03:40,250 --> 00:03:43,978
+The operator selects Take over. Automatic
+replies pause. That matters
+
+65
+00:03:43,978 --> 00:03:48,029
+because a customer should never receive
+two conflicting instructions from a
+
+66
+00:03:48,029 --> 00:03:49,650
+person and an automated agent.
+
+67
+00:03:50,250 --> 00:03:54,446
+The customer asks for help. The operator
+replies directly, asking what time
+
+68
+00:03:54,446 --> 00:03:58,139
+works. Both sides see the same exchange,
+and the desk can hand the
+
+69
+00:03:58,139 --> 00:03:59,650
+conversation back to Relay.
+
+70
+00:04:00,250 --> 00:04:04,446
+Now the customer sends stop. Relay records
+the opt out and stops messaging.
+
+71
+00:04:04,446 --> 00:04:08,587
+The timeline preserves what happened, so
+the next operator can see why the
+
+72
+00:04:08,587 --> 00:04:09,650
+conversation ended.
+
+73
+00:04:10,250 --> 00:04:14,415
+Behind the scenes, Relay saves each
+pending instruction before sending it.
+
+74
+00:04:14,415 --> 00:04:18,637
+If the transport system accepts a booking
+but loses the response, the retry
+
+75
+00:04:18,637 --> 00:04:19,650
+uses the same key.
+
+76
+00:04:20,250 --> 00:04:23,685
+We tested that failure alongside consent,
+corrections and language handling.
+
+77
+00:04:23,685 --> 00:04:26,893
+All twenty two automated checks passed.
+Relay also matched the expected
+
+78
+00:04:26,893 --> 00:04:29,650
+outcomes on three hundred supplied
+development conversations.
+
+79
+00:04:30,250 --> 00:04:34,477
+For a real pilot, we’d compare the results
+with the calling desk. We’d track
+
+80
+00:04:34,477 --> 00:04:38,538
+final delivery scans, returns, time to
+resolution, and the full operating
+
+81
+00:04:38,538 --> 00:04:39,650
+cost of each rescue.
+
+82
+00:04:40,250 --> 00:04:44,279
+The public demo is ready to explore.
+Choose a language, run the agent, then
+
+83
+00:04:44,279 --> 00:04:47,985
+open the timeline. You can see exactly
+where a conversation becomes a
+
+84
+00:04:47,985 --> 00:04:49,650
+confirmed delivery instruction.
+
+85
+00:04:50,250 --> 00:04:54,886
+That’s Relay. A customer gets another
+chance to receive their parcel. The
+
+86
+00:04:54,886 --> 00:04:59,650
+operator gets a clear record. And the
+brand can measure what happened next.

@@ -1,86 +1,60 @@
 # Relay · Dellivery NDR Rescue
 
-A multilingual recovery desk for failed COD deliveries. The operator and customer use separate browser views. Every accepted change goes to the hosted Dellivery sandbox.
+**[Open the live app](https://relay-ndr-rescue-mkfu.onrender.com/) · [Watch the five-minute walkthrough](https://raw.githubusercontent.com/SRIVASTAVASRIHARSHA/IndiaAIopen/main/docs/media/relay-demo.mp4) · [Read the discovery note](docs/discovery.md)**
 
-[Discovery](docs/discovery.md) · [Demo and incident role-play](docs/walkthrough.md) · [Deploy to Render](https://render.com/deploy?repo=https://github.com/SRIVASTAVASRIHARSHA/IndiaAIopen)
+Relay helps customers recover a failed cash-on-delivery order in a WhatsApp-style web chat. It asks what went wrong, confirms the requested change in the customer’s language and records the transport system’s response in the shipment timeline.
 
-## Run locally
+[![Watch Relay in action. The Analytics dashboard shows the live demo controls, rescue metrics and recent shipments.](docs/media/preview.jpg)](https://raw.githubusercontent.com/SRIVASTAVASRIHARSHA/IndiaAIopen/main/docs/media/relay-demo.mp4)
 
-Use Node 24 or newer. No external model key is needed.
+[Download MP4](https://github.com/SRIVASTAVASRIHARSHA/IndiaAIopen/raw/refs/heads/main/docs/media/relay-demo.mp4) · [English subtitles](docs/media/relay-demo.srt) · 5 minutes · 1080p
+
+## Try a rescue in under a minute
+
+1. Open [Analytics](https://relay-ndr-rescue-mkfu.onrender.com/). No account is required. Each visitor starts with 15 sandbox shipments. The first load may take longer if the server is waking up.
+2. Choose English, Hindi, Hinglish, Tamil or Telugu and select **Run live demo**. A scripted customer requests a morning delivery and confirms the slot. Relay processes both messages against the live TMS sandbox.
+3. Select **Open shipment timeline**. Compare the proposed slot, customer confirmation and TMS acknowledgement. Return to **Analytics** to see the updated counts and shipment history.
+
+**Try your own conversation.** Choose **New demo shipment → Unreachable → Create and open shipment**, then open **Customer chat**. Send `kal shaam`, change the slot to `subah` and check the date before replying `haan`. Sundays are excluded. Use fictional customer details only.
+
+## Inside the recording
+
+| Time | What to look for |
+| --- | --- |
+| 0:00 | Hindi customer chat beside the operator’s view |
+| 0:40 | Telugu guided demo, manual replies and booking confirmation |
+| 1:40 | Tamil conversation and transport acknowledgement |
+| 2:20 | Recovery rates, shipment history, queue health and brand comparisons |
+| 3:40 | Human takeover, a manual reply and STOP |
+| 4:20 | Regression tests and rollout measures |
+
+## How Relay handles a failed delivery
+
+The Node service polls paginated non-delivery reports (NDRs). A local intent classifier and dialogue rules collect a delivery slot, corrected address and landmark, prepaid request or confirmed return. The agent checks PIN serviceability for address changes. Operators can take over a conversation and hand it back.
+
+Relay records pending changes before submission and reuses the same idempotency key when a response is lost. The desk shows the difference between a requested change and an accepted booking. **A rescue counts an accepted recovery action.** A delivery scan is still needed to measure actual delivery success.
+
+| Review area | Evidence |
+| --- | --- |
+| Client workflow, assumptions and success criteria | [Discovery note](docs/discovery.md) |
+| Authentication, persistence, architecture and deployment | [Engineering guide](docs/engineering.md) |
+| Exact automated grading hooks | [Evaluation API](docs/engineering.md#evaluation-api) |
+| Language handling and consent | [Dialogue policy](agent.js) · [Language templates](copy.js) · [Brand rules](brands.json) |
+| Retries, reminders and write-back | [TMS client](tms.js) · [Workflow](workflow.js) |
+| Wrong reschedule and incident response | [Walkthrough](docs/walkthrough.md#wrong-booking-role-play) |
+
+## Run and verify
+
+Use Node.js 24 or newer. No hosted model key is required.
 
 ```sh
 npm ci
+npm test
 cp .env.example .env
 npm start
 ```
 
-Open [the desk](http://localhost:3090). On first start AUTO_SANDBOX creates an isolated sandbox unless TMS_KEY is supplied. Allow several minutes for 40 pages to sync. Choose an Active shipment and open **Customer chat**. Try “tomorrow evening” followed by “yes” on a valid day. Use the timeline to inspect the write. The customer URL is a bearer link. Share it only with its intended recipient.
+Open [localhost on port 3090](http://localhost:3090/). The public demo needs the hosted TMS sandbox. The [test suite](test/) uses controlled fixtures.
 
-## Architecture
+The submission passed **22 automated tests** and matched **300 of 300 supplied development conversations**. The replay uses examples seen during tuning, a fixed clock and a simulated PIN check. It measures regression coverage. Unseen conversation accuracy and real delivery outcomes remain unmeasured. [Reproduce the evaluation](docs/engineering.md#verify).
 
-```mermaid
-flowchart LR
-  T[TMS feed] -->|poll| S[Node service]
-  S <--> A[Local intent model and dialogue policy]
-  S <--> C[Customer chat]
-  S <--> O[Ops desk]
-  S -->|persist pending action| D[(SQLite or Postgres)]
-  S -->|stable idempotency key| W[TMS write]
-  W -->|acknowledgement| S
-```
-
-- **Language and safety.** Script and phrase detection select English, Hinglish, Hindi, Tamil or Telugu. A character-trigram nearest-neighbour classifier covers paraphrases. Explicit rules handle STOP, policy, slots, address fields and confirmation. A prediction alone never authorizes a shipment change. No hosted LLM, raw request logging or model telemetry. Free-form customer messages can contain sensitive data and are visible in the authorized timeline. Original customer names and phone numbers are discarded.
-- **Durability.** One process serializes turns per conversation. Each pending intent is saved before the call. Retry keys derive from NDR, AWB, action and payload. An uncertain write is retried with the same key after restart or a two-minute delay. Terminal 4xx responses go to review. A rolling 30-call window per key includes retries and polling. 429 honors Retry-After. Network and server faults use bounded exponential backoff with jitter.
-- **Ops.** The console refreshes every four seconds. Human takeover clears old drafts. STOP overrides human control, blocks outreach and posts opt-out. No-response cases get one reminder and then desk assignment. REMINDER_MS controls both intervals. Brand overrides in brands.json set greeting, default language and action allowlist. Customer language takes precedence.
-- **Metrics.** Contacted counts opened chats. Resolved counts accepted recovery or RTO actions. Rescue rate divides accepted slot, address and prepaid outcomes by contacted chats. Median elapsed time runs from opening to acknowledged outcome. Estimated ₹ per rescue equals (outbound messages × MESSAGE_INR + FIXED_INR) / recovered shipments. Both cost inputs default to zero for local web chat. Enter measured costs before using this figure for finance.
-
-## Evaluation API
-
-Set ENABLE_EVAL=true for grading. The Render blueprint enables it. Disable after grading. Evaluation keys are scoped to their sandbox and the base URL is fixed. The ops console only lists its configured tenant.
-
-```sh
-BASE=http://localhost:3090
-curl -s "$BASE/api/eval/conversations" -H 'Content-Type: application/json' \
-  -d '{"awb":"YOUR_AWB","tms_api_key":"YOUR_SANDBOX_KEY"}'
-curl -s "$BASE/api/eval/conversations/CONVERSATION_ID/messages" \
-  -H 'Content-Type: application/json' -d '{"text":"kal shaam"}'
-```
-
-Start returns conversation_id and messages. Follow-ups return messages after processing, including synchronous TMS calls. Confirm with another message. STOP returns an empty array. Health is available at /health.
-
-## Verify
-
-```sh
-npm test
-curl -fL https://d2ufls9ug2ki79.cloudfront.net/uploaded/1797841775583-dellivery_pack_v1.1.zip -o /tmp/relay-pack.zip
-unzip -p /tmp/relay-pack.zip sample_conversations.jsonl > /tmp/relay-samples.jsonl
-npm run eval -- /tmp/relay-samples.jsonl
-```
-
-The 300 supplied development cases matched 300 expected outcomes after tuning. The harness uses a fixed Monday IST clock, a stub accepting syntactically valid PINs, and simulated reminder time. It checks gold fields and rejected invalid PINs. This is an in-sample regression measure. The live sandbox was separately exercised for re-attempt, address, prepaid, RTO and STOP. Unit and HTTP tests cover lost responses, duplicate confirmations, restart replay, calendar rules, access and takeover.
-
-## Deploy
-
-Use the Render link above with the public main branch. The blueprint requests one free web service and one free Postgres database in Singapore. Check plan availability before applying. Render generates DATA_SECRET and OPS_PASSWORD. Use username **ops** and the latter value from the service environment for the console. Keep DATA_SECRET stable. Changing it makes saved records unreadable. Optional TMS_KEY selects an existing tenant. Verify /health and run the two hooks with a fresh test AWB.
-
-Render free services sleep when idle and free databases expire. During sleep polling and reminders pause. Use always-on compute and durable backed-up storage for a real pilot. See [Render limits](https://render.com/docs/free). Keep a single replica. For Docker, build with `docker build -t relay .` and run with `docker run --env-file .env -p 3090:3090 -v relay-data:/data relay` after setting OPS_PASSWORD and DATA_SECRET in .env.
-
-Local development defaults to loopback and SQLite. Without DATA_SECRET the local database is plaintext. Hosted Postgres requires encryption with AES-256-GCM. Keep the database, credentials, pilot files and private chat links out of source control. Use TLS for network access.
-
-## Scope limits
-
-This is a sandbox pilot. The chat simulates WhatsApp. Voice calls and payment collection are excluded. Address changes keep the shipment city. Serviceability checks do not establish that the PIN matches that city. The dialogue policy supports one recovery per AWB. Opt-out is enforced per shipment. Before production add identity-based suppression across shipments, agent accounts, access audits, retention controls, distributed locks, abuse limits on public hooks and delivery scan reconciliation. A successful TMS action does not prove final delivery.
-
-## Operations workspace
-
-The **Rescue desk** combines a searchable inbox, conversation and event timeline with a shipment details panel. Use **/** to search, **J** and **K** to move between cases, **T** to switch the timeline and **?** for shortcuts. On narrow screens, select a row to open its conversation, then use the information button for shipment details.
-
-Open **/** to go directly to Analytics with 15 sandbox shipments. Select **New demo shipment** or **Rescue desk** to try customer chats and takeover. No registration is required. Refreshing reuses the sandbox until the 12-hour session expires or the service restarts. Use **/account** for optional operator registration and **/admin** for private administration. The public demo uses a separate cookie even when an administrator is signed in.
-
-Sign up for instant access to a persistent operator sandbox. Previously pending accounts get a sandbox on login. Operators can take over, reply and resume automation in their own inbox. Sign in as **ops** with OPS_PASSWORD for the main workspace and **Manage operators**. Admins can suspend and restore operator access.
-
-Usernames, salted scrypt password hashes and access levels persist in the same database as shipments. Keep DATABASE_URL and DATA_SECRET stable and back up the database. Accounts created before this change must register again. Sessions expire after 12 hours or on restart. Without OPS_PASSWORD the loopback development server defaults to administrator access. Always set it on a shared server.
-
-On the public Analytics page, choose a language and select **Run live demo**. Relay creates a sandbox shipment. A scripted customer requests a morning slot and confirms the agent’s proposal. The agent and TMS responses are live. Open the timeline to inspect the write and return to Analytics to see the updated counts. Each run adds one shipment. A booking still needs a delivery scan.
-
-For a manual role-play, choose **Analytics → New demo shipment**, select a failure reason and language, and create the shipment. Open **Customer chat** and use a separate shipment for each terminal outcome.
+This pilot uses a web chat and a sandbox TMS. It does not send production WhatsApp messages, place voice calls or collect payments. See [scope and production considerations](docs/engineering.md#scope-limits).
