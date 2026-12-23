@@ -902,6 +902,13 @@ dialog p {
   justify-content: space-between;
   margin-top: 15px;
 }
+.auth-dialog { width: min(420px, calc(100vw - 32px)); padding: 30px; }
+.auth-dialog h2 { margin: 8px 0; }
+.auth-dialog form { display: grid; gap: 14px; }
+.auth-dialog label { display: grid; gap: 6px; font-weight: 600; }
+.auth-dialog input { padding: 12px; border: 1px solid var(--border); border-radius: 10px; font: inherit; }
+.auth-dialog small { color: #b42318; min-height: 18px; }
+.auth-mark { color: var(--accent); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
 #overview {
   justify-content: space-between;
   padding: 5px 0;
