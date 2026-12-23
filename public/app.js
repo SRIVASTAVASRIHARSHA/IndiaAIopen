@@ -1,3 +1,10 @@
+if (location.protocol === "file:") {
+  location.replace("https://relay-ndr-rescue-mkfu.onrender.com/");
+} else {
+  startRelay();
+}
+
+function startRelay() {
 const $ = (id) => document.getElementById(id);
 const chat = location.pathname === "/chat",
   base = chat ? "/api/chat/" : "/api/ops/";
@@ -410,12 +417,14 @@ function draw(c) {
   set(
     "mode",
     chat
-      ? !active && !human
+      ? human
+        ? "Assigned to support. Automatic replies are paused."
+        : !active
         ? esc(label)
         : ""
       : `${icon(human ? "person" : active ? "robot" : "check")}<span>${esc(label)}</span>`,
   );
-  $("mode").hidden = chat && (human || active);
+  $("mode").hidden = chat && active;
   $("composer").hidden = chat
     ? c.state === "Opted out"
     : !human || c.pendingWrite === true;
@@ -759,3 +768,4 @@ setInterval(() => {
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && !busy) refresh();
 });
+}

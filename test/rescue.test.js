@@ -70,6 +70,25 @@ test("address retains fields after serviceability rejection", async () => {
     pincode: "110001",
   });
 });
+test("late reply after automatic assignment resumes without booking", async () => {
+  const c = fresh();
+  c.reason = "CUSTOMER_REFUSED";
+  tick(c, c.started + 10, 10);
+  tick(c, c.started + 20, 10);
+  await handle(c, {}, noop, "yes");
+  assert.equal(c.state, "Active");
+  assert.equal(c.events.at(-1).role, "agent");
+  assert.match(c.events.at(-1).text, /slot/);
+  assert.equal(c.pending, undefined);
+});
+test("manual takeover stays silent and release prompts for fresh instructions", async () => {
+  const c = fresh();
+  await handle(c, {}, noop, "", "take");
+  await handle(c, {}, noop, "yes");
+  assert.equal(c.events.at(-1).role, "customer");
+  await handle(c, {}, noop, "", "release");
+  assert.equal(c.events.at(-1).role, "agent");
+});
 test("one reminder and then human review", () => {
   const c = fresh();
   for (const dt of [5, 10, 11, 20, 30]) tick(c, c.started + dt, 10);

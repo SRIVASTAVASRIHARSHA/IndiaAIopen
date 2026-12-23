@@ -36,7 +36,7 @@ export function tick(c, now, delay) {
   }
   if (now - c.reminded < delay) return false;
   c.state = "Human";
-  log(c, "system", "No response after reminder · assigned to desk");
+  log(c, "system", timeoutAssignment);
   return true;
 }
 const routes = {
@@ -84,10 +84,12 @@ export async function commit(c, api, save) {
   if (!silent) log(c, "agent", say(c, "done") + " " + summary(c));
   await save(c);
 }
+const timeoutAssignment = "No response after reminder · assigned to desk";
 export async function handle(c, api, save, text, mode) {
   if (c.muted) return;
   if (mode === "take" || mode === "release") {
     if (!["Active", "Human"].includes(c.state) || c.pending) return;
+    const unanswered = c.events.at(-1)?.role === "customer";
     delete c.draft;
     delete c.when;
     delete c.addr;
@@ -97,6 +99,8 @@ export async function handle(c, api, save, text, mode) {
       "system",
       mode === "take" ? "Desk took control" : "Automation resumed",
     );
+    if (mode === "release" && unanswered)
+      log(c, "agent", opening(c));
     await save(c);
     return;
   }
@@ -108,6 +112,12 @@ export async function handle(c, api, save, text, mode) {
     return;
   }
   if (!stop(text) && !["Active", "Human"].includes(c.state)) return;
+  const last = c.events.at(-1);
+  if (c.state === "Human" && !c.pending && !stop(text) &&
+      last?.role === "system" && last.text === timeoutAssignment) {
+    c.state = "Active";
+    log(c, "system", "Late customer reply · automation resumed");
+  }
   log(c, "customer", text);
   c.responded = true;
   let r;
