@@ -144,8 +144,8 @@ async function team(data){
     $("accounts").replaceChildren(...r.users.map(u=>{
       const row=document.createElement("p"),button=document.createElement("button");
       row.textContent=u.username+" · "+u.role+" ";
-      button.textContent=u.role==="pending"?"Approve":"Suspend";
-      button.onclick=()=>team({username:u.username,role:u.role==="pending"?"operator":"pending"});
+      button.textContent=u.role==="suspended"?"Restore":"Suspend";
+      button.onclick=()=>team({username:u.username,role:u.role==="suspended"?"operator":"suspended"});
       row.append(button);
       return row;
     }));
@@ -160,10 +160,23 @@ $("authToggle").onclick = () => {
   $("authTitle").textContent = authMode === "signup" ? "Create your Relay account" : "Sign in to Relay";
   $("authPass").minLength=authMode==="signup"?8:1;
   $("authError").textContent="";
-  $("authLead").textContent = authMode === "signup" ? "Create an operator account for admin approval." : "Use your Relay workspace credentials to continue.";
+  $("authLead").textContent = authMode === "signup" ? "Save your own operator workspace." : "Use your Relay workspace credentials to continue.";
   $("authSubmit").textContent = authMode === "signup" ? "Create account" : "Sign in";
   $("authPass").autocomplete = authMode === "signup" ? "new-password" : "current-password";
   $("authToggle").textContent = authMode === "signup" ? "Already have an account? Sign in" : "New to Relay? Create an account";
+};
+$("judge").onclick=async()=>{
+  $("judge").disabled=true;
+  $("judge").textContent="Preparing demo…";
+  try{
+    const r=await fetch("/api/auth/judge",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+    if(!r.ok)throw Error();
+    location.replace("/");
+  }catch{
+    $("authError").textContent="Demo unavailable. Please try again.";
+    $("judge").disabled=false;
+    $("judge").textContent="Try Live Demo";
+  }
 };
 $("authForm").onsubmit = async (e) => {
   e.preventDefault(); $("authError").textContent = "";
@@ -507,15 +520,17 @@ async function refresh(full = true) {
       $("waiting").close();
       $("auth").close();
       role=r.role;
-      $("dashboard").hidden=role!=="admin";
+      $("dashboard").hidden=role==="operator";
+      $("team").hidden=role!=="admin";
+      $("export").hidden=role!=="admin";
       $("logout").hidden=false;
-      $("logout").textContent=(role==="admin"?"Admin":"Operator")+" · Sign out";
+      $("logout").textContent=role==="judge"?"Exit demo":(role==="admin"?"Admin":"Operator")+" · Sign out";
       items = r.items;
       cost = r.cost;
       $("sync").textContent = "TMS · " + r.sync;
       $("sync").classList.toggle(
         "warn",
-        !["Connected", "Syncing"].includes(r.sync),
+        !["Connected", "Syncing","Sandbox"].includes(r.sync),
       );
       const brands = [...new Set(items.map((c) => c.brand))].sort();
       const menu = $("brandFilter");
@@ -719,7 +734,7 @@ function view(show) {
   metrics();
   if (!admin) refresh(false);
 }
-$("dashboard").onclick = () => {if(role==="admin")view(true)};
+$("dashboard").onclick = () => {if(["judge","admin"].includes(role))view(true)};
 $("inbox").onclick = () => {
   view(false);
   $("back").click();

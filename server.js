@@ -19,7 +19,15 @@ const cases = new Map(),
 const derive = promisify(crypto.scrypt);
 const admin = {username:"ops", role:"admin"};
 const attempts = new Map();
+const judges = new Map();
 setInterval(() => {
+  for(const [tenant,until] of judges) if(until<=Date.now()){
+    for(const [id,c] of cases) if(c.key===tenant){
+      refs.delete(ref(tenant,c.awb));
+      cases.delete(id);
+    }
+    judges.delete(tenant);
+  }
   for (const [id,s] of sessions) if (s.until <= Date.now()) sessions.delete(id);
   attempts.clear();
 }, 60000).unref();
@@ -40,7 +48,7 @@ for (const { ref: r, data: c } of db.entries) {
 const ref = (k, a) => hash(k + "|" + a);
 async function save(c) {
   const r = ref(c.key, c.awb);
-  await db.write(c.id, r, c);
+  if(!judges.has(c.key)) await db.write(c.id, r, c);
   cases.set(c.id, c);
   refs.set(r, c.id);
 }
@@ -62,6 +70,17 @@ async function serial(id, fn) {
   } finally {
     if (locks.get(id) === work) locks.delete(id);
   }
+}
+async function sandbox(guest=false){
+  const tenant=await client("").request("sandbox/tenants",{name:"Relay demo"},crypto.randomUUID());
+  const k=tenant.api_key;
+  if(!k || k===key || judges.has(k) || [...users.values()].some(u=>u.workspace===k))
+    throw Error("Sandbox unavailable");
+  const page=await client(k).request("ndr?status=open&per_page=50&page=1");
+  if(!page.data?.length) throw Error("No demo shipments");
+  if(guest) judges.set(k,Date.now()+43200000);
+  await Promise.all(page.data.slice(0,15).map(event=>add(event,k)));
+  return k;
 }
 let sync = env.POLL === "false" ? "Polling paused" : "Waiting for key";
 async function poll() {
@@ -164,9 +183,9 @@ createServer(async (req, res) => {
       "Basic " + Buffer.from("ops:" + password).toString("base64");
     const sid = (req.headers.cookie || "").match(/(?:^|;\s*)relay_session=([^;]+)/)?.[1];
     const session = sessions.get(sid);
-    const account = basic ? admin : session?.until > Date.now() ?
-      (session.username === "ops" ? admin : users.get(session.username)) :
-      !password ? admin : null;
+    const account = session?.until > Date.now() ?
+      (session.guest ?? (session.username === "ops" ? admin : users.get(session.username))) :
+      basic || !password ? admin : null;
     const cookie = (token, seconds) => res.setHeader("Set-Cookie",
       `relay_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${seconds}${env.RENDER ? "; Secure" : ""}`);
     if (post && !req.headers["content-type"]?.startsWith("application/json"))
@@ -179,9 +198,19 @@ createServer(async (req, res) => {
     }
     const b = JSON.parse(raw || "{}");
     if(post && path === "/api/auth/logout"){
+      if(session?.guest) judges.set(session.guest.workspace,Date.now());
       sessions.delete(sid);
       cookie("",0);
       return send({ok:true});
+    }
+    if(post && path==="/api/auth/judge"){
+      if(judges.size>=100)return send({error:"Demo capacity reached. Try again later."},429);
+      const guest={username:"judge",role:"judge",workspace:await sandbox(true)};
+      const token=crypto.randomUUID();
+      sessions.delete(sid);
+      sessions.set(token,{guest,until:judges.get(guest.workspace)});
+      cookie(token,43200);
+      return send({role:"judge"});
     }
     if(post && ["/api/auth/signup","/api/auth/login"].includes(path)){
       const signup = path.endsWith("signup");
@@ -197,12 +226,17 @@ createServer(async (req, res) => {
         if(signup){
           if(user || username==="ops") return send({error:"Username already registered."},409);
           const salt=crypto.randomBytes(16).toString("hex");
-          user={username,salt,digest:(await derive(b.password,salt,64)).toString("hex"),role:"pending"};
+          user={username,salt,digest:(await derive(b.password,salt,64)).toString("hex"),role:"operator",workspace:await sandbox()};
           await db.write("user:"+username,"user:"+username,user);
           users.set(username,user);
         }else if(username==="ops" ? !password || password!==b.password :
           !user || !crypto.timingSafeEqual(await derive(b.password,user.salt,64),Buffer.from(user.digest,"hex")))
           return send({error:"Incorrect username or password."},401);
+        if(user?.role==="pending" || (user?.role==="operator" && !user.workspace)){
+          user={...user,role:"operator",workspace:await sandbox()};
+          await db.write("user:"+username,"user:"+username,user);
+          users.set(username,user);
+        }
         sessions.delete(sid);
         const token=crypto.randomUUID();
         sessions.set(token,{username,until:Date.now()+43200000});
@@ -211,14 +245,20 @@ createServer(async (req, res) => {
       });
     }
     if(ops && !account) return send({},401);
-    if(ops && account.role==="pending") return send({pending:true},403);
+    if(ops && account.role==="suspended") return send({suspended:true},403);
     const isAdmin=account?.role==="admin";
-    if(ops && !isAdmin && ["/api/ops/demo","/api/ops/users","/api/ops/report"].includes(path)) return send({},403);
+    if(ops && !isAdmin && !account.workspace) return send({},403);
+    const reports=isAdmin||account?.role==="judge";
+    const workspace=account?.workspace??key;
+    if(ops && !reports && ["/api/ops/demo","/api/ops/report"].includes(path)) return send({},403);
     if(path==="/api/ops/users"){
+      if(!isAdmin)return send({},403);
       if(post){
-        if(!users.has(b.username)||!["operator","pending"].includes(b.role))return send({},400);
+        if(!users.has(b.username)||!["operator","suspended"].includes(b.role))return send({},400);
         await serial("user:"+b.username,async()=>{
-          const user={...users.get(b.username),role:b.role};
+          const current=users.get(b.username);
+          const user={...current,role:current.role==="pending"?"suspended":b.role};
+          if(!user.workspace && user.role==="operator") user.workspace=await sandbox();
           await db.write("user:"+b.username,"user:"+b.username,user);
           users.set(b.username,user);
         });
@@ -226,7 +266,7 @@ createServer(async (req, res) => {
       return send({users:Array.from(users.values(),({username,role})=>({username,role}))});
     }
     if (ops && post && path === "/api/ops/demo") {
-      if (!key) return send({}, 503);
+      if (!workspace) return send({}, 503);
       if (
         ![
           "CUSTOMER_NOT_REACHABLE",
@@ -240,20 +280,20 @@ createServer(async (req, res) => {
         !/^[a-f0-9-]{36}$/.test(b.token)
       )
         return send({}, 400);
-      const event = await client(key).request(
+      const event = await client(workspace).request(
         "sandbox/ndr",
         {
           reason_code: b.reason,
           language: b.lang,
           customer_name: "Relay Demo",
         },
-        hash("demo:" + b.token),
+        hash("demo:" + workspace + b.token),
       );
-      const c = await add(event, key);
+      const c = await add(event, workspace);
       return send({ id: c.id });
     }
     if (ops && ["/api/ops/list","/api/ops/report"].includes(path)) {
-      const all = Array.from(cases.values()).filter((c) => c.key === key);
+      const all = Array.from(cases.values()).filter((c) => c.key === workspace);
       const outbound = all.reduce(
         (s, c) =>
           s + c.events.filter((e) => ["agent", "ops"].includes(e.role)).length,
@@ -261,7 +301,7 @@ createServer(async (req, res) => {
       );
       const cost =
         outbound * Number(env.MESSAGE_INR || 0) + Number(env.FIXED_INR || 0);
-      return send({ sync, items: all.map(info), cost:isAdmin?cost:undefined, role:account.role,username:account.username });
+      return send({ sync:account.workspace?"Sandbox":sync, items: all.map(info), cost:isAdmin?cost:undefined, role:account.role,username:account.username });
     }
     const evaluation =
       env.ENABLE_EVAL === "true" && path.startsWith("/api/eval/conversations");
@@ -286,7 +326,7 @@ createServer(async (req, res) => {
     const c = cases.get(match?.[2]);
     if (
       !c ||
-      (ops && c.key !== key) ||
+      (ops && c.key !== workspace) ||
       (match[1] === "eval/conversations" && (!evaluation || !post || !match[3]))
     )
       return send({}, 404);

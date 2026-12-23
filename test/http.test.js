@@ -15,7 +15,8 @@ async function launch(t, enabled) {
     `
  let writes=0
  globalThis.fetch=async(url,opts)=>{
- if(opts.headers.Authorization!=='Bearer demo')return new Response('',{status:401})
+ if(url.endsWith('/sandbox/tenants'))return Response.json({api_key:crypto.randomUUID()})
+ if(url.includes('ndr?status=open'))return Response.json({data:[{awb:'TEST123',brand:'Test',customer:{preferred_language:'en'},address:{city:'Pune'},ndr_id:'N101',reason_code:'COD_NOT_READY'}]})
  if(url.endsWith('/sandbox/ndr')&&opts.headers['Idempotency-Key']){
  const b=JSON.parse(opts.body)
  return Response.json({awb:'DEMO123',brand:'Test',customer:{preferred_language:b.language},address:{city:'Pune'},ndr_id:'N102',reason_code:b.reason_code})
@@ -69,13 +70,20 @@ async function launch(t, enabled) {
 }
 const path = "eval/conversations",
   start = { awb: "ABC123", tms_api_key: "demo" };
-test("operator approval, restrictions, suspension, login and logout",async t=>{
+test("instant operators, private judge sessions, suspension, login and logout",async t=>{
   const api=await launch(t,false);
   const body={username:"tester",password:"test-password",role:"admin"};
   const signup=await api("auth/signup",body);
   const cookie=signup.headers.get("set-cookie").split(";")[0];
-  assert.equal((await signup.json()).role,"pending");
-  assert.equal((await api("ops/list",undefined,cookie)).status,403);
+  assert.equal((await signup.json()).role,"operator");
+  const own=(await (await api("ops/list",undefined,cookie)).json()).items[0];
+  const judge=(await api("auth/judge",{})).headers.get("set-cookie").split(";")[0];
+  assert.equal((await api("ops/users",undefined,judge)).status,403);
+  assert.equal((await api("ops/"+own.id,undefined,judge)).status,404);
+  const report=await (await api("ops/report",undefined,judge)).json();
+  assert.equal(report.role,"judge");
+  assert.equal((await api("ops/"+report.items[0].id,undefined,cookie)).status,404);
+  assert.equal((await api("ops/"+report.items[0].id,undefined,true)).status,404);
   assert.equal((await api("auth/signup",body)).status,409);
   assert.equal((await api("ops/users",{username:"tester",role:"operator"},true)).status,200);
   assert.equal((await (await api("ops/list",undefined,cookie)).json()).role,"operator");
@@ -85,7 +93,7 @@ test("operator approval, restrictions, suspension, login and logout",async t=>{
   assert.equal((await api("ops/list",undefined,cookie)).status,401);
   const login=await api("auth/login",body);
   assert.equal(login.status,200);
-  await api("ops/users",{username:"tester",role:"pending"},true);
+  await api("ops/users",{username:"tester",role:"suspended"},true);
   assert.equal((await api("ops/list",undefined,login.headers.get("set-cookie").split(";")[0])).status,403);
 });
 test("eval flag off rejects start", async (t) => {

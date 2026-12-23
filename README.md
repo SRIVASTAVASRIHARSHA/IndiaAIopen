@@ -75,7 +75,9 @@ This is a sandbox pilot. The chat simulates WhatsApp. Voice calls and payment co
 
 The **Rescue desk** combines a searchable inbox, conversation and event timeline with a shipment details panel. Use **/** to search, **J** and **K** to move between cases, **T** to switch the timeline and **?** for shortcuts. On narrow screens, select a row to open its conversation, then use the information button for shipment details.
 
-Sign in as **ops** with OPS_PASSWORD for the **Admin dashboard**, reporting, CSV export, sandbox demo creation and **Manage operators**. Verify each username with your team before approval. New accounts wait for approval. Approved operators can read the shared inbox, take over, reply and resume automation. Suspend access in Manage operators. Operators can still see shipment records and basic desk metrics.
+Choose **Try Live Demo** for a temporary judge workspace with 15 sandbox shipments, customer chats, takeover, analytics and demo creation. No registration is required. Exit demo or a server restart ends access. Each session uses a separate TMS sandbox. User management and CSV export are reserved for the administrator.
+
+Sign up for instant access to a persistent operator sandbox. Previously pending accounts get a sandbox on login. Operators can take over, reply and resume automation in their own inbox. Sign in as **ops** with OPS_PASSWORD for the main workspace and **Manage operators**. Admins can suspend and restore operator access.
 
 Usernames, salted scrypt password hashes and access levels persist in the same database as shipments. Keep DATABASE_URL and DATA_SECRET stable and back up the database. Accounts created before this change must register again. Sessions expire after 12 hours or on restart. Without OPS_PASSWORD the loopback development server defaults to administrator access. Always set it on a shared server.
 

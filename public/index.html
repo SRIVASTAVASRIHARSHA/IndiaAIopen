@@ -219,14 +219,18 @@
       <button id="doneTeam">Done</button>
     </dialog>
     <dialog id="waiting" class="auth-dialog">
-      <h2>Waiting for admin approval</h2>
-      <p>Your account is saved. Ask your administrator to approve your username under Manage operators. This page checks automatically.</p>
+      <h2>Account suspended</h2>
+      <p>Contact your administrator to restore access.</p>
       <button id="leave">Sign out</button>
     </dialog>
     <dialog id="auth" class="auth-dialog">
       <div class="auth-mark">Relay</div>
+      <h2>Explore Relay</h2>
+      <p>Try customer chat, the rescue desk and analytics in a private sandbox. No signup required.</p>
+      <button id="judge" class="primary">Try Live Demo</button>
+      <hr />
       <h2 id="authTitle">Create your Relay account</h2>
-      <p id="authLead">Create an operator account for admin approval.</p>
+      <p id="authLead">Save your own operator workspace.</p>
       <form id="authForm">
         <label>Username<input id="authUser" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" /></label>
         <label>Password<input id="authPass" type="password" autocomplete="new-password" required minlength="8" /></label>
