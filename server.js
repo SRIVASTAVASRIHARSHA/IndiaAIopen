@@ -1,6 +1,7 @@
 import { storage } from "./storage.js";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
+import crypto from "node:crypto";
 import { client } from "./tms.js";
 import { start, handle, hash, tick, commit } from "./workflow.js";
 import brands from "./brands.json" with { type: "json" };
@@ -11,7 +12,9 @@ if (env.RENDER && !password) throw Error("OPS_PASSWORD required");
 const db = await storage(env);
 const cases = new Map(),
   refs = new Map(),
-  locks = new Map();
+  locks = new Map(),
+  users = new Map(password ? [["ops", password]] : []),
+  sessions = new Map();
 let key = env.TMS_KEY;
 for (const { ref: r, data: c } of db.entries) {
   if (r === "sandbox") {
@@ -144,15 +147,9 @@ createServer(async (req, res) => {
       return res.end(readFileSync("public/" + file));
     }
     const ops = path.startsWith("/api/ops/");
-    if (
-      ops &&
-      password &&
-      req.headers.authorization !==
-        "Basic " + Buffer.from("ops:" + password).toString("base64")
-    ) {
-      res.setHeader("WWW-Authenticate", 'Basic realm="Rescue desk"');
-      return send({}, 401);
-    }
+    const basic = req.headers.authorization ===
+      "Basic " + Buffer.from("ops:" + password).toString("base64");
+    const sid = (req.headers.cookie || "").match(/relay_session=([^;]+)/)?.[1];
     if (post && !req.headers["content-type"]?.startsWith("application/json"))
       return send({}, 415);
     req.setEncoding("utf8");
@@ -162,6 +159,22 @@ createServer(async (req, res) => {
       if (raw.length > 8192) return send({}, 413);
     }
     const b = JSON.parse(raw || "{}");
+    if (post && path === "/api/auth/signup") {
+      if (typeof b.username !== "string" || !/^[a-zA-Z0-9_]{3,24}$/.test(b.username) || typeof b.password !== "string" || b.password.length < 8)
+        return send({ error: "Use a 3–24 character username and password of at least 8 characters." }, 400);
+      if (users.has(b.username)) return send({ error: "That username is already registered." }, 409);
+      users.set(b.username, b.password);
+      const token = crypto.randomUUID(); sessions.set(token, b.username);
+      res.setHeader("Set-Cookie", `relay_session=${token}; HttpOnly; SameSite=Lax; Path=/`);
+      return send({ ok: true, username: b.username });
+    }
+    if (post && path === "/api/auth/login") {
+      if (!users.has(b.username) || users.get(b.username) !== b.password) return send({ error: "Incorrect username or password." }, 401);
+      const token = crypto.randomUUID(); sessions.set(token, b.username);
+      res.setHeader("Set-Cookie", `relay_session=${token}; HttpOnly; SameSite=Lax; Path=/`);
+      return send({ ok: true, username: b.username });
+    }
+    if (ops && password && !basic && !sessions.has(sid)) return send({}, 401);
     if (ops && post && path === "/api/ops/demo") {
       if (!key) return send({}, 503);
       if (
