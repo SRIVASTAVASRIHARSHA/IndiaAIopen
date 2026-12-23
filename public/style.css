@@ -929,6 +929,41 @@ dialog p {
 #asof {
   font-size: 13px;
 }
+#tour {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:18px;
+  padding:24px 28px;
+  color:white;
+  border-radius:18px;
+  background:radial-gradient(ellipse at top right,#6252e1,transparent 64%),#242151;
+}
+#tour span {color:#a8f5db;font-size:11px;font-weight:700;letter-spacing:.12em}
+#tour h2 {color:white;font-size:23px;margin:7px 0}
+#tour p {color:#deddfb;max-width:580px;line-height:1.5}
+#tour .row {flex-wrap:wrap}
+#tour select,#runTour {height:44px;background:white;color:#302883}
+#runTour {background:#a8f5db;border:0;padding:0 18px}
+#insights {display:grid;grid-template-columns:2fr 3fr;gap:32px;padding:24px}
+#insights h2 {margin-bottom:14px}
+#insights button {width:100%;height:auto;justify-content:space-between;text-align:left;border:0;border-top:1px solid var(--border);border-radius:0;padding:9px 0;white-space:normal;overflow-wrap:anywhere}
+#insights button span:last-child {text-align:right}
+#insights small,#tourFeed small {display:block;font-weight:500;color:#5c6380;margin:4px 0;font-size:12px}
+.funnel {display:grid;gap:12px;align-content:space-between}
+.funnel progress {display:block;width:100%;height:9px;margin:10px 0;accent-color:var(--accent)}
+#playback {width:min(590px,94vw);max-height:92dvh;overflow:auto;padding:24px}
+#tourFeed {display:flex;flex-direction:column;gap:10px;max-height:51dvh;overflow:auto;margin:14px 0;padding:14px;border-radius:14px;background:#f2f4fb}
+#tourFeed>div {white-space:pre-wrap;line-height:1.5;padding:9px 14px;border-radius:13px;max-width:90%;overflow-wrap:anywhere}
+.tour-agent {background:white;align-self:flex-start}
+.tour-customer {background:#d4f8e9;align-self:flex-end}
+#tourFeed .tour-system {align-self:center;text-align:center;color:#525a77;font-size:12px;padding:0}
+@media(max-width:740px){
+  #insights {grid-template-columns:1fr;gap:22px;padding:16px}
+  #tour {padding:18px}
+  #tour .row>* {flex:auto}
+}
 #admin {
   display: grid;
   grid-template-columns: 1.25fr 1.15fr 0.9fr;

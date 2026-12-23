@@ -81,4 +81,6 @@ Sign up for instant access to a persistent operator sandbox. Previously pending 
 
 Usernames, salted scrypt password hashes and access levels persist in the same database as shipments. Keep DATABASE_URL and DATA_SECRET stable and back up the database. Accounts created before this change must register again. Sessions expire after 12 hours or on restart. Without OPS_PASSWORD the loopback development server defaults to administrator access. Always set it on a shared server.
 
-For a fresh role-play, choose **Analytics → New demo shipment**, select a failure reason and language, and create the shipment. This creates a test NDR in the connected sandbox and adds it to the reported totals. Open **Customer chat** and use a separate shipment for each terminal outcome.
+On the public Analytics page, choose a language and select **Run live demo**. Relay creates a sandbox shipment. A scripted customer requests a morning slot and confirms the agent’s proposal. The agent and TMS responses are live. Open the timeline to inspect the write and return to Analytics to see the updated counts. Each run adds one shipment. A booking still needs a delivery scan.
+
+For a manual role-play, choose **Analytics → New demo shipment**, select a failure reason and language, and create the shipment. Open **Customer chat** and use a separate shipment for each terminal outcome.

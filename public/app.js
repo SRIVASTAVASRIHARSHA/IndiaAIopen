@@ -324,6 +324,13 @@ function analytics(s) {
  <section class="panel attention"><h2>Desk priorities</h2><button data-filter="status" data-value="Human">${card("Needs human review", num(s.human), "Open the human queue")}${icon("arrow")}</button>${card("Open for 2 hours or more", num(overdue), "Since the first message")}${card("Cost per rescue", s.rescued && cost ? "₹" + (cost / s.rescued).toFixed(2) : "—", cost ? "Estimated from configured costs" : "No pilot costs configured")}</section>
  <section class="panel breakdown"><div class="row"><h2>Brand performance</h2><small>${num(brands.length)} brands</small></div><div class="tablewrap"><table><thead><tr>${["Brand", "Contacted", "Replied", "Human", "Rescued", "Returned", "Rescue rate", "Median time"].map((t) => "<th>" + t + "</th>").join("")}</tr></thead><tbody>${report.map((r) => `<tr><td><button data-filter="brandFilter" data-value="${esc(r.brand)}">${mark(r.brand)}${esc(r.brand)}</button></td>${[r.total, r.replied, r.human, r.rescued, r.returned].map((n) => "<td>" + num(n) + "</td>").join("")}<td>${pct(r.rescued, r.total)}</td><td>${r.median === null ? "—" : duration(r.median)}</td></tr>`).join("")}</tbody></table></div><p>Rescues count accepted re-attempt, address and payment updates. Final delivery requires a courier scan.</p></section>`;
   set("admin", html);
+  const recent = [...items].sort((a,b)=>b.updated-a.updated).slice(0,5);
+  set("insights", `<div class="funnel"><h2>Recovery breakdown</h2>${[
+    ["Reply rate",s.replied,s.total,"contacted"],
+    ["Resolved after reply",s.resolved,s.replied,"replies"],
+    ["Rescued among resolved",s.rescued,s.resolved,"resolved"]
+  ].map(([name,n,total,unit])=>`<div><strong>${name} · ${pct(n,total)}</strong><progress max="${total||1}" value="${n}"></progress><small>${n} of ${total} ${unit}</small></div>`).join("")}</div>
+  <div><h2>Recent shipment history</h2>${recent.map(c=>`<button data-history="${esc(c.id)}"><span>${esc(c.brand)} · ${esc(c.awb)}<small>${esc(labels[c.reason])} · ${esc(outcomes[c.outcome] || (c.responded?"Customer replied":"Awaiting response"))}</small></span><span>${badge(c.state)}<small>${date(c.updated)} · ${time(c.updated)} IST</small></span></button>`).join("")||"No shipment activity yet."}</div>`);
   $("asof").textContent =
     "All shipments · Updated " + time(Date.now()) + " IST";
 }
@@ -741,6 +748,8 @@ $("facts").onclick = async (e) => {
 };
 function view(show) {
   admin = show;
+  $("tour").hidden=!show || role!=="judge";
+  $("insights").hidden=!show;
   $("work").hidden = admin;
   $("admin").hidden = $("overview").hidden = !admin;
   $("dashboard").setAttribute("aria-current", admin ? "page" : "false");
@@ -750,6 +759,72 @@ function view(show) {
   metrics();
   if (!admin) refresh(false);
 }
+function openHistory(next){
+  reset();
+  view(false);
+  select(next,true);
+  tab(true);
+}
+$("insights").onclick=e=>{
+  const row=e.target.closest("[data-history]");
+  if(row)openHistory(row.dataset.history);
+};
+const scripts={
+  en:["Tomorrow morning","Day after tomorrow morning","Yes"],
+  hi:["कल सुबह","परसों सुबह","हाँ"],
+  hinglish:["kal subah","parso subah","haan"],
+  ta:["நாளை காலை","மறுநாள் காலை","ஆம்"],
+  te:["రేపు ఉదయం","ఎల్లుండి ఉదయం","అవును"],
+};
+$("endTour").onclick=()=>$("playback").close();
+$("runTour").onclick=async()=>{
+  const modal=$("playback"), feed=$("tourFeed"), status=$("tourStatus");
+  const lang=$("tourLang").value;
+  const saturday=new Date(Date.now()+19800000).getUTCDay()===6;
+  const lines=[scripts[lang][saturday?1:0],scripts[lang][2]];
+  const pause=()=>new Promise(resolve=>setTimeout(resolve,1600));
+  let shipment;
+  $("runTour").disabled=true;
+  $("tourHistory").hidden=true;
+  feed.replaceChildren();
+  status.textContent="1 / 4 · Creating a missed delivery in the sandbox…";
+  modal.showModal();
+  async function display(){
+    const c=await api(shipment);
+    feed.innerHTML=c.events.map(event=>`<div class="tour-${esc(event.role)}"><small>${esc(({customer:"Simulated customer",agent:"Relay agent",system:"System",ops:"Operator"})[event.role])} · ${time(event.at)} IST</small>${esc(event.text)}</div>`).join("");
+    feed.scrollTop=feed.scrollHeight;
+    return c;
+  }
+  try{
+    shipment=(await api("demo",{reason:"CUSTOMER_NOT_REACHABLE",lang,token:crypto.randomUUID()})).id;
+    const c=await display();
+    status.textContent="2 / 4 · "+c.awb+" · Relay asks for a new delivery slot.";
+    for(const [i,text] of lines.entries()){
+      await pause();
+      if(!modal.open)return;
+      status.textContent=i?"4 / 4 · Confirming the slot with the TMS…":"3 / 4 · Checking the requested day and time…";
+      const result=await fetch("/api/chat/"+shipment,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
+      if(!result.ok)throw Error();
+      const current=await display();
+      if(!i){
+        if(current.proposal!=="reattempt"){
+          status.textContent="No re-attempt proposed. Review the timeline to continue.";
+          return;
+        }
+        status.textContent="3 / 4 · Relay asks for confirmation before writing to the TMS.";
+      }else status.textContent=current.state==="Rescued"?
+        "4 / 4 · TMS accepted the new slot. Delivery is still pending.":
+        "4 / 4 · Booking unconfirmed. Check the timeline for the latest status.";
+    }
+  }catch{
+    status.textContent="Demo interrupted. Check shipment history before retrying.";
+  }finally{
+    await refresh();
+    $("runTour").disabled=false;
+    $("tourHistory").hidden=!shipment;
+    $("tourHistory").onclick=()=>{modal.close();openHistory(shipment);};
+  }
+};
 $("dashboard").onclick = () => {if(["judge","admin"].includes(role))view(true)};
 $("inbox").onclick = () => {
   view(false);

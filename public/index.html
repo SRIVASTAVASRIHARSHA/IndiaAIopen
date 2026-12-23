@@ -50,7 +50,17 @@
           </button>
         </div>
       </section>
+      <section id="tour" hidden>
+        <div><span>JUDGE DEMO · LIVE SANDBOX</span>
+          <h2>Watch Relay rescue a delivery</h2>
+          <p>A simulated customer picks a new slot. Follow the agent’s replies and the transport system’s response.</p>
+        </div>
+        <div class="row"><select id="tourLang" aria-label="Demo conversation language">
+          <option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option>
+        </select><button id="runTour"><i data-icon="robot"></i>Run live demo</button></div>
+      </section>
       <section id="metrics" aria-label="All shipment metrics"></section>
+      <section id="insights" class="panel" hidden></section>
       <section id="admin" hidden></section>
       <div id="work">
         <section class="panel" id="queue">
@@ -211,6 +221,12 @@
           Create and open shipment
         </button>
       </form>
+    </dialog>
+    <dialog id="playback" aria-labelledby="tourTitle">
+      <div class="row"><h2 id="tourTitle">Live agent demo</h2><button id="endTour">Close</button></div>
+      <p id="tourStatus" role="status"></p>
+      <div id="tourFeed" aria-live="polite"></div>
+      <button class="primary" id="tourHistory" hidden>Open shipment timeline</button>
     </dialog>
     <dialog id="members" class="auth-dialog">
       <h2>Operator access</h2>

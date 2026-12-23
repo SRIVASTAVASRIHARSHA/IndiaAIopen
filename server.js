@@ -343,7 +343,7 @@ createServer(async (req, res) => {
     if (!post)
       return send({
         ...info(c),
-        ...(ops ? { pendingWrite: Boolean(c.pending) } : {}),
+        ...(ops ? { pendingWrite: Boolean(c.pending), proposal:c.draft?.action } : {}),
         events: ops ? c.events : c.events.filter((e) => e.role !== "system"),
       });
     const mode = ops ? b.mode : "customer";
