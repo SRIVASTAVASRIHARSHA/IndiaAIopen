@@ -123,6 +123,24 @@ const toast = (t) => {
   $("notice").hidden = false;
   toastTimer = setTimeout(() => ($("notice").hidden = true), 2600);
 };
+let authMode = "signup";
+function openAuth() { if (!$('auth').open) $('auth').showModal(); }
+$("authToggle").onclick = () => {
+  authMode = authMode === "signup" ? "login" : "signup";
+  $("authTitle").textContent = authMode === "signup" ? "Create your Relay account" : "Sign in to Relay";
+  $("authLead").textContent = authMode === "signup" ? "Sign up once to open the operations workspace." : "Use your Relay workspace credentials to continue.";
+  $("authSubmit").textContent = authMode === "signup" ? "Create account" : "Sign in";
+  $("authPass").autocomplete = authMode === "signup" ? "new-password" : "current-password";
+  $("authToggle").textContent = authMode === "signup" ? "Already have an account? Sign in" : "New to Relay? Create an account";
+};
+$("authForm").onsubmit = async (e) => {
+  e.preventDefault(); $("authError").textContent = "";
+  try {
+    const r = await fetch(`/api/auth/${authMode}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: $("authUser").value, password: $("authPass").value }) });
+    const data = await r.json(); if (!r.ok) throw Error(data.error || "Unable to sign in");
+    $("auth").close(); location.reload();
+  } catch (err) { $("authError").textContent = err.message; }
+};
 async function api(path, data) {
   const r = await fetch(
     base + path,
@@ -134,7 +152,8 @@ async function api(path, data) {
         }
       : {},
   );
-  if (!r.ok)
+  if (!r.ok) {
+    if (r.status === 401 && !chat) openAuth();
     throw Error(
       r.status === 409
         ? "Message blocked. Check takeover and brand policy."
@@ -144,6 +163,7 @@ async function api(path, data) {
             ? "Conversation not found. Check the link."
             : "Connection interrupted. Retrying…",
     );
+  }
   return r.json();
 }
 function summary(rows) {
