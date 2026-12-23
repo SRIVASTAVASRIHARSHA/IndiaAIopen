@@ -211,5 +211,17 @@
         </button>
       </form>
     </dialog>
+    <dialog id="auth" class="auth-dialog">
+      <div class="auth-mark">Relay</div>
+      <h2 id="authTitle">Create your Relay account</h2>
+      <p id="authLead">Sign up once to open the operations workspace.</p>
+      <form id="authForm">
+        <label>Username<input id="authUser" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_]+" /></label>
+        <label>Password<input id="authPass" type="password" autocomplete="new-password" required minlength="8" /></label>
+        <small id="authError" role="alert"></small>
+        <button class="primary" id="authSubmit">Create account</button>
+      </form>
+      <button class="link" id="authToggle">Already have an account? Sign in</button>
+    </dialog>
   </body>
 </html>
