@@ -57,7 +57,7 @@
         </div>
         <div class="row"><select id="tourLang" aria-label="Demo conversation language">
           <option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option>
-        </select><button id="runTour"><i data-icon="robot"></i>Run live demo</button></div>
+        </select><button id="runTour"><i data-icon="robot"></i>Run live demo</button><button id="voiceDemo">Voice preview</button></div>
       </section>
       <section id="metrics" aria-label="All shipment metrics"></section>
       <section id="insights" class="panel" hidden></section>
@@ -76,7 +76,7 @@
             <a href="https://www.alibabagroup.com/en-US/about-alibaba-businesses-1747836787297878016" target="_blank" rel="noopener noreferrer">Alibaba profile ↗</a></article>
         </div>
         <h3>Relay · Current workspace</h3>
-        <p id="benchResult"></p>
+        <p id="benchResult"></p><p id="attribution"></p>
         <details><summary>Estimate the value of a pilot</summary>
           <label>Confirmed returns avoided per month <input id="avoided" type="number" min="0" max="10000000" step="1" value="100"></label>
           <output id="savings" for="avoided"></output>
@@ -205,6 +205,9 @@
             </button>
           </div>
           <div id="facts"></div>
+          <div id="scan" hidden><label>Verified carrier result
+            <select id="scanValue"><option value="">Select final status</option><option>Delivered</option><option>RTO</option></select>
+          </label><button id="scanSave">Record result</button></div>
         </aside>
       </div>
     </main>
@@ -248,11 +251,11 @@
       <div class="row"><h2 id="tourTitle">Live agent demo</h2><button id="endTour">Close</button></div>
       <p id="tourStatus" role="status"></p>
       <div id="tourFeed" aria-live="polite"></div>
-      <button class="primary" id="tourHistory" hidden>Open shipment timeline</button>
+      <button id="speak" hidden>Play voice message</button> <button class="primary" id="tourHistory" hidden>Open shipment timeline</button>
     </dialog>
     <dialog id="members" class="auth-dialog">
       <h2>Operator access</h2>
-      <p>Only approve usernames you have verified with your team.</p>
+      <p>Manage operator access to individual workspaces.</p>
       <div id="accounts"></div>
       <button id="doneTeam">Done</button>
     </dialog>

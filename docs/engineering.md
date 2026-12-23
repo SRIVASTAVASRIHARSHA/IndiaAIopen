@@ -69,7 +69,7 @@ Local development defaults to loopback and SQLite. Without DATA_SECRET the local
 
 ## Scope limits
 
-This is a sandbox pilot. The chat simulates WhatsApp. Voice calls and payment collection are excluded. Address changes keep the shipment city. Serviceability checks do not establish that the PIN matches that city. The dialogue policy supports one recovery per AWB. Opt-out is enforced per shipment. Before production add identity-based suppression across shipments, agent accounts, access audits, retention controls, distributed locks, abuse limits on public hooks and delivery scan reconciliation. A successful TMS action does not prove final delivery.
+This is a sandbox pilot. The chat simulates WhatsApp. Public demos use a voice preview. Payment collection is excluded. Address changes keep the shipment city. Serviceability checks do not establish that the PIN matches that city. The dialogue policy supports one recovery per AWB. Opt-out is enforced per shipment. Before production add identity-based suppression across shipments, agent accounts, access audits, retention controls, distributed locks, abuse limits on public hooks and delivery scan reconciliation. A successful TMS action does not prove final delivery.
 
 ## Operations workspace
 
@@ -84,3 +84,21 @@ Usernames, salted scrypt password hashes and access levels persist in the same d
 On the public Analytics page, choose a language and select **Run live demo**. Relay creates a sandbox shipment. A scripted customer requests a morning slot and confirms the agent’s proposal. The agent and TMS responses are live. Open the timeline to inspect the write and return to Analytics to see the updated counts. Each run adds one shipment. A booking still needs a delivery scan.
 
 For a manual role-play, choose **Analytics → New demo shipment**, select a failure reason and language, and create the shipment. Open **Customer chat** and use a separate shipment for each terminal outcome.
+
+## No-reply voice path
+
+The judge's Voice preview creates a sandbox NDR and fast-forwards through a reminder and handoff. Audio uses the browser's speech engine. Installed voices vary. No telephone request is made by the demo.
+
+For a controlled phone pilot, provision a [Twilio Voice number](https://www.twilio.com/docs/voice/api/call-resource) and set the variables in .env.example through the deployment's secret manager. VOICE_FROM is the provider number. VOICE_TO must be a verified, consenting test recipient in international format. Bind VOICE_AWB to one fresh shipment in the primary workspace and enable VOICE_CONSENT only for that test. Calls may incur charges. Disable after testing.
+
+After two reminder intervals without a response, the desk receives the case. Only the primary workspace can dispatch one English reminder for the configured shipment. A durable reservation precedes the API request. Ambiguous results require manual provider review. The timeline shows the provider request outcome. An accepted request does not establish that anyone answered. There is no recording, speech capture or automated phone-based rescheduling. The customer confirms changes in chat.
+
+## Final outcomes and access
+
+Admins may record a verified Delivered or RTO result once for a rescued shipment. Confirm the shipment number against the carrier record before saving. Analytics reports recorded outcomes and missing results separately. This is manual reconciliation. Automated carrier scan ingestion and randomized lift measurement remain future work.
+
+Customer chat links expire after 24 hours or process restart. Reopen the shipment in the desk to get a fresh link. Links and evaluation IDs are separate bearer capabilities. Pre-upgrade links must be reissued. Chat submissions are limited to 30 per token per minute, with an opt-out exception. A single instance is required for these limits, locks and sessions.
+
+## Deployment continuity
+
+Check the actual database plan and expiration under Render Postgres before submission. A free database expires after 30 days. Back up the database and preserve DATA_SECRET before any move. Use a persistent plan through the judging window. Verify /health, a fresh judge session, the two evaluation endpoints and a confirmed TMS write after deployment. If a deploy fails, use Render's previous successful deployment and verify the database remains readable.

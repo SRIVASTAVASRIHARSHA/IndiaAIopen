@@ -147,3 +147,20 @@ test("demo shipments are authenticated, validated and added to the desk", async 
   assert.equal(list.items[0].id, created.id);
   assert.equal(list.items[0].lang, "te");
 });
+test("chat capabilities are scoped and carrier results are admin-only",async t=>{
+  const api=await launch(t,true);
+  const {conversation_id}=await (await api(path,start)).json();
+  const [{id}]=(await (await api("ops/list",undefined,true)).json()).items;
+  const {chatToken}=await (await api("ops/"+id,undefined,true)).json();
+  assert.notEqual(chatToken,id);
+  assert.equal((await api("chat/"+id)).status,404);
+  assert.equal((await api("chat/"+conversation_id)).status,404);
+  assert.equal((await api(path+"/"+id+"/messages",{text:"yes"})).status,404);
+  const scan={mode:"scan",result:"Delivered"};
+  assert.equal((await api("ops/"+id,scan,true)).status,409);
+  for(const text of ["pay online","yes"]) assert.equal((await api("chat/"+chatToken,{text})).status,200);
+  assert.equal((await api("ops/"+id,scan)).status,401);
+  assert.equal((await api("ops/"+id,scan,true)).status,200);
+  assert.equal((await api("ops/"+id,scan,true)).status,409);
+  assert.equal((await (await api("ops/"+id,undefined,true)).json()).finalScan,"Delivered");
+});

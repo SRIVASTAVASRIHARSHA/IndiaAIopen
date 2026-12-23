@@ -1626,3 +1626,6 @@ td .mark {
 #benchmarks details {padding:14px;background:var(--tint);border-radius:12px}
 #benchmarks input {width:125px;margin:10px;padding:8px}
 #benchmarks output {display:block;font-weight:700;color:var(--green)}
+#voiceDemo {background:#e5fff7;color:#07594c;height:44px}
+#scan {padding:16px;line-height:2}
+#scan select,#scan button {width:100%;margin:4px 0}

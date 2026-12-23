@@ -113,7 +113,7 @@ export async function decide(c, raw, check, now = Date.now()) {
     return reply("ops");
   }
   // Payment disputes need reconciliation. Never ask the customer to pay twice.
-  if (/\b(?:already paid|paid (?:already|online|via|by)|payment (?:done|completed))\b/.test(t)) {
+  if (/भुगतान कर चुक|पैसे दे चुक|ஏற்கனவே.*(?:செலுத்தி|கட்டிவி)|(?:ఇప్పటికే|ముందే).*(?:చెల్లించ|కట్టా)|\b(?:already paid|paid (?:already|online|via|by)|payment (?:done|completed))\b/.test(t)) {
     delete c.draft;
     c.state = "Human";
     return reply("ops");

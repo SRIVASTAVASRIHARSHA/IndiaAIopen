@@ -7,7 +7,7 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.js",
-    "test": "node --test",
+    "test": "node --test && node challenge.js",
     "eval": "node eval.js"
   },
   "dependencies": {

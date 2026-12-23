@@ -57,11 +57,18 @@ Open [localhost on port 3090](http://localhost:3090/). The public demo needs the
 
 The submission passed **22 automated tests** and matched **300 of 300 supplied development conversations**. The replay uses examples seen during tuning, a fixed clock and a simulated PIN check. It measures regression coverage. Unseen conversation accuracy and real delivery outcomes remain unmeasured. [Reproduce the evaluation](docs/engineering.md#verify).
 
-This pilot uses a web chat and a sandbox TMS. It does not send production WhatsApp messages, place voice calls or collect payments. See [scope and production considerations](docs/engineering.md#scope-limits).
+This pilot uses a web chat and a sandbox TMS. It does not send production WhatsApp messages, place public demo calls or collect payments. See [scope and production considerations](docs/engineering.md#scope-limits).
 
 ## Submission guide
 
 - **Test access** — Open the [live demo](https://relay-ndr-rescue-mkfu.onrender.com/) without credentials. Choose Analytics for the industry comparison and savings calculator. Use a shipment’s customer chat link to play the recipient. Operators can register at `/account`. The private `/admin` login uses deployment credentials.
 - **Setup** — See [environment variables](.env.example) and [architecture](ARCHITECTURE.md). Start the server before opening the local URL. Opening HTML directly redirects to the hosted demo.
-- **Feature status** — Web chat, multilingual recovery, reminders, human takeover, analytics, sandbox TMS writes and pincode checks are implemented. Real WhatsApp delivery, outbound voice and final delivery attribution are outside this build. Benchmark figures link to company publications in Analytics. The calculator uses assumed avoided returns.
+- **Feature status** — Web chat, multilingual recovery, reminders, human takeover, analytics, sandbox TMS writes and pincode checks are implemented. Voice preview, an opt-in Twilio adapter and manual final delivery tracking are available. Real WhatsApp and automatic carrier scan ingestion are outside this build. Benchmark figures link to company publications in Analytics. The calculator uses assumed avoided returns.
 - **AI usage log** — OpenAI Codex assisted with implementation, UI, documentation, research, test generation and debugging. Runtime decisions use local classification, rules and translated templates. The 300 supplied examples were used during development. Their replay score measures regression coverage and cannot establish accuracy on unseen conversations.
+
+### Verify the latest pilot
+
+- **Analytics → Voice preview** simulates no reply and opens a spoken reminder in the selected language. Browser audio depends on device support. No call is placed in the public demo. The optional [Twilio pilot](docs/engineering.md#no-reply-voice-path) has mock transport coverage only.
+- **Analytics → Relay** separates recorded delivery results from TMS actions. Admins can enter a verified carrier result in shipment details.
+- **npm test** includes 100 additional AI-authored probes across English, Hindi, Hinglish, Tamil and Telugu. These cover ten intent categories with two phrasings per language. First run scored 94/100. Six payment disputes missed escalation. After fixes, regression replay scored 100/100. These are synthetic development checks, not blind customer accuracy. Run `node challenge.js /path/to/sample_conversations.jsonl` to also check for exact initial-message overlap.
+- **AI usage update** — Codex assisted with the voice adapter, safety controls, synthetic probes and tests. No provider credentials are required for tests.

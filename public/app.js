@@ -222,7 +222,7 @@ async function api(path, data) {
         : r.status === 401
           ? "Sign in to the operations desk to continue."
           : r.status === 404
-            ? "Conversation not found. Check the link."
+            ? "Chat missing or expired. Request a fresh link."
             : "Connection interrupted. Retrying…",
     );
   }
@@ -325,6 +325,10 @@ function analytics(s) {
  <section class="panel breakdown"><div class="row"><h2>Brand performance</h2><small>${num(brands.length)} brands</small></div><div class="tablewrap"><table><thead><tr>${["Brand", "Contacted", "Replied", "Human", "Rescued", "Returned", "Rescue rate", "Median time"].map((t) => "<th>" + t + "</th>").join("")}</tr></thead><tbody>${report.map((r) => `<tr><td><button data-filter="brandFilter" data-value="${esc(r.brand)}">${mark(r.brand)}${esc(r.brand)}</button></td>${[r.total, r.replied, r.human, r.rescued, r.returned].map((n) => "<td>" + num(n) + "</td>").join("")}<td>${pct(r.rescued, r.total)}</td><td>${r.median === null ? "—" : duration(r.median)}</td></tr>`).join("")}</tbody></table></div><p>Rescues count accepted re-attempt, address and payment updates. Final delivery requires a courier scan.</p></section>`;
   set("admin", html);
   const recent = [...items].sort((a,b)=>b.updated-a.updated).slice(0,5);
+  const delivered = items.filter(c=>c.finalScan==="Delivered").length;
+  const returned = items.filter(c=>c.finalScan==="RTO").length;
+  const unknown = items.filter(c=>c.state==="Rescued" && !c.finalScan).length;
+  $("attribution").textContent = `Carrier results recorded by admins · ${delivered} delivered · ${returned} returned · ${unknown} awaiting a result`;
   $("benchResult").textContent = `${num(s.rescued)} rescues across ${num(s.total)} contacted shipments. These are workflow outcomes. Final delivery and avoided returns require carrier follow-up.`;
   set("insights", `<div class="funnel"><h2>Recovery breakdown</h2>${[
     ["Reply rate",s.replied,s.total,"contacted"],
@@ -444,7 +448,12 @@ function draw(c) {
     "identity",
     `${mark(c.brand)}<div><div class="row"><h2>${esc(c.brand)}</h2>${badge(c.state)}</div><div class="sub">${esc(c.awb)} · ${esc(c.city)}</div></div>`,
   );
-  $("preview").href = "/chat#" + c.id;
+  $("preview").href = "/chat#" + c.chatToken;
+  $("scan").hidden = chat || role!=="admin" || c.state!=="Rescued" || !!c.finalScan;
+  if ($("scan").dataset.case !== c.id) {
+    $("scan").dataset.case=c.id;
+    $("scanValue").value="";
+  }
   if (!chat) set("facts", facts(c));
   const thread = $("thread"),
     html = transcript(c);
@@ -779,7 +788,40 @@ const scripts={
   te:["రేపు ఉదయం","ఎల్లుండి ఉదయం","అవును"],
 };
 $("endTour").onclick=()=>$("playback").close();
+$("scanSave").onclick=async()=>{
+  const result=$("scanValue").value;
+  if (!result || id!==detail?.id || !confirm("Record "+result+" for "+detail.awb+"? This is final.")) return;
+  try { await api(id,{mode:"scan",result}); await refresh(); } catch(e) { failure(e); }
+};
+$("playback").onclose=()=>window.speechSynthesis?.cancel();
+$("voiceDemo").onclick=async()=>{
+  const lang=$("tourLang").value, status=$("tourStatus"), modal=$("playback");
+  $("tourTitle").textContent="No reply · Voice preview";
+  $("tourHistory").hidden=$("speak").hidden=true;
+  $("tourFeed").textContent="";
+  status.textContent="Simulating the reminder and wait…";
+  modal.showModal();
+  $("voiceDemo").disabled=$("runTour").disabled=true;
+  try {
+    const {id:shipment,voice:[locale,text]}=await api("demo",{reason:"CUSTOMER_NOT_REACHABLE",lang,token:crypto.randomUUID(),previewVoice:true});
+    status.textContent="No reply after one reminder. Assigned to the desk. Preview only, no phone call.";
+    $("tourFeed").textContent=text;
+    $("speak").hidden=!window.speechSynthesis;
+    $("speak").onclick=()=>{
+      speechSynthesis.cancel();
+      const message=new SpeechSynthesisUtterance(text);
+      message.lang=locale;
+      message.onerror=()=>{if(modal.open) status.textContent="Audio unavailable. Read the preview below. No call was made.";};
+      speechSynthesis.speak(message);
+    };
+    $("tourHistory").hidden=false;
+    $("tourHistory").onclick=()=>{modal.close();openHistory(shipment);};
+  } catch {status.textContent="Preview unavailable. Please retry.";}
+  finally { $("voiceDemo").disabled=$("runTour").disabled=false; await refresh(); }
+};
 $("runTour").onclick=async()=>{
+  $("tourTitle").textContent="Live agent demo";
+  $("speak").hidden=true;
   const modal=$("playback"), feed=$("tourFeed"), status=$("tourStatus");
   const lang=$("tourLang").value;
   const saturday=new Date(Date.now()+19800000).getUTCDay()===6;
@@ -805,7 +847,7 @@ $("runTour").onclick=async()=>{
       await pause();
       if(!modal.open)return;
       status.textContent=i?"4 / 4 · Confirming the slot with the TMS…":"3 / 4 · Checking the requested day and time…";
-      const result=await fetch("/api/chat/"+shipment,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
+      const result=await fetch("/api/chat/"+c.chatToken,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
       if(!result.ok)throw Error();
       const current=await display();
       if(!i){

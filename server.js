@@ -1,10 +1,12 @@
+import { stop } from "./agent.js";
+import { dispatch, prompts } from "./voice.js";
 import { storage } from "./storage.js";
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 import crypto from "node:crypto";
 import { promisify } from "node:util";
 import { client } from "./tms.js";
-import { start, handle, hash, tick, commit } from "./workflow.js";
+import { start, handle, hash, tick, commit, log } from "./workflow.js";
 import brands from "./brands.json" with { type: "json" };
 process.umask(0o077);
 const env = process.env,
@@ -19,16 +21,33 @@ const cases = new Map(),
 const derive = promisify(crypto.scrypt);
 const admin = {username:"ops", role:"admin"};
 const attempts = new Map();
+const evalIds = new Map();
+const links = new Map();
+const byCase = new Map();
+function chatLink(c) {
+  const previous = byCase.get(c.id);
+  if (links.get(previous)?.until > Date.now()) return previous;
+  const token = crypto.randomUUID();
+  links.set(token, {id:c.id, until:Date.now()+86400000});
+  byCase.set(c.id,token);
+  return token;
+}
 const judges = new Map();
 setInterval(() => {
   for(const [tenant,until] of judges) if(until<=Date.now()){
     for(const [id,c] of cases) if(c.key===tenant){
       refs.delete(ref(tenant,c.awb));
+      if(c.evalId) evalIds.delete(c.evalId);
       cases.delete(id);
     }
     judges.delete(tenant);
   }
   for (const [id,s] of sessions) if (s.until <= Date.now()) sessions.delete(id);
+  for (const [token,link] of links) if (link.until <= Date.now() || !cases.has(link.id)) {
+    links.delete(token);
+    if (byCase.get(link.id) === token) byCase.delete(link.id);
+  }
+  for (const link of links.values()) link.count=0;
   attempts.clear();
 }, 60000).unref();
 if (env.RENDER && !env.DATABASE_URL) throw Error("Persistent database required");
@@ -43,6 +62,7 @@ for (const { ref: r, data: c } of db.entries) {
     continue;
   }
   cases.set(c.id, c);
+  if (c.evalId) evalIds.set(c.evalId,c.id);
   refs.set(r, c.id);
 }
 const ref = (k, a) => hash(k + "|" + a);
@@ -50,6 +70,7 @@ async function save(c) {
   const r = ref(c.key, c.awb);
   if(!judges.has(c.key)) await db.write(c.id, r, c);
   cases.set(c.id, c);
+  if (c.evalId) evalIds.set(c.evalId,c.id);
   refs.set(r, c.id);
 }
 function add(e, k) {
@@ -118,10 +139,21 @@ setInterval(() => {
     if (locks.has(c.id)) continue;
     if (c.pending && (!c.retry || Date.now() >= c.retry))
       serial(c.id, () => commit(c, client(c.key), save)).catch(() => {});
-    else if (tick(c, Date.now(), Number(env.REMINDER_MS || 1800000)))
-      serial(c.id, () => save(c)).catch(() =>
-        console.error("Reminder save failed"),
-      );
+    else if (c.state === "Active" && !c.responded && !c.pending) {
+      const delay = Number(env.REMINDER_MS || 1800000);
+      if (Date.now() - (c.reminded || c.started) < delay) continue;
+      serial(c.id, async () => {
+        if (!tick(c, Date.now(), delay)) return;
+        await save(c);
+        if (c.key === key && c.state === "Human") {
+          const status = await dispatch(c,env,save);
+          if (status) {
+            log(c,"system","Voice · "+status);
+            await save(c);
+          }
+        }
+      }).catch(() => console.error("Follow-up failed"));
+    }
   }
 }, 5000);
 const info = (c) =>
@@ -140,6 +172,7 @@ const info = (c) =>
       "finished",
       "outcome",
       "responded",
+      "finalScan",
     ].map((k) => [k, c[k]]),
   );
 const messages = (c, n) =>
@@ -204,6 +237,7 @@ createServer(async (req, res) => {
       if (raw.length > 8192) return send({}, 413);
     }
     const b = JSON.parse(raw || "{}");
+    if (!b || typeof b !== "object" || Array.isArray(b)) return send({},400);
     if(post && path === "/api/auth/logout"){
       if(session?.guest) judges.set(session.guest.workspace,Date.now());
       sessions.delete(sid);
@@ -300,6 +334,16 @@ createServer(async (req, res) => {
         hash("demo:" + workspace + b.token),
       );
       const c = await add(event, workspace);
+      if (demo && b.previewVoice === true) {
+        return await serial(c.id, async () => {
+          if (c.responded || c.muted || c.reminded || c.state !== "Active") return send({},409);
+          tick(c,Date.now(),0);
+          log(c,"system","Voice preview · simulated wait after reminder · no phone call");
+          tick(c,Date.now(),0);
+          await save(c);
+          return send({id:c.id,voice:prompts[b.lang]});
+        });
+      }
       return send({ id: c.id });
     }
     if (ops && ["/api/ops/list","/api/ops/report"].includes(path)) {
@@ -325,15 +369,29 @@ createServer(async (req, res) => {
       const event = data.find((e) => e.awb === awb);
       if (!event || event.status === "closed") return send({}, 404);
       const c = await add(event, k);
+      await serial(c.id,async()=>{
+        if (!c.evalId) {
+          c.evalId=crypto.randomUUID();
+          await save(c);
+        }
+      });
       return send({
-        conversation_id: c.id,
+        conversation_id: c.evalId,
         messages: c.muted ? [] : messages(c, 0).slice(0, 1),
       });
     }
     const match = path.match(
       /^\/api\/(ops|chat|eval\/conversations)\/([a-f0-9-]+)(\/messages)?$/,
     );
-    const c = cases.get(match?.[2]);
+    const customer = match?.[1] === "chat";
+    const link = customer && links.get(match[2]);
+    if (customer && (!link || link.until <= Date.now())) return send({},404);
+    const lookup = match?.[1] === "eval/conversations" ? evalIds.get(match[2]) : match?.[2];
+    const c = cases.get(customer ? link.id : lookup);
+    if (customer && post && typeof b.text==="string" && !stop(b.text)) {
+      link.count = (link.count || 0)+1;
+      if(link.count>30) return send({},429);
+    }
     if (
       !c ||
       (ops && c.key !== workspace) ||
@@ -343,10 +401,22 @@ createServer(async (req, res) => {
     if (!post)
       return send({
         ...info(c),
-        ...(ops ? { pendingWrite: Boolean(c.pending), proposal:c.draft?.action } : {}),
+        ...(customer ? {id:match[2]} : {}),
+        ...(ops ? { chatToken:chatLink(c), pendingWrite: Boolean(c.pending), proposal:c.draft?.action } : {}),
         events: ops ? c.events : c.events.filter((e) => e.role !== "system"),
       });
     const mode = ops ? b.mode : "customer";
+    if (ops && mode === "scan") {
+      if (!isAdmin) return send({},403);
+      if (!["Delivered","RTO"].includes(b.result)) return send({},400);
+      return await serial(c.id,async()=>{
+        if (c.state !== "Rescued" || c.finalScan) return send({},409);
+        c.finalScan = b.result;
+        log(c,"system","Admin recorded carrier result · "+b.result);
+        await save(c);
+        return send({ok:true});
+      });
+    }
     if (ops && !["take", "release", "ops"].includes(mode)) return send({}, 400);
     if (
       !["take", "release"].includes(mode) &&

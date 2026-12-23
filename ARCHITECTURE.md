@@ -9,6 +9,7 @@ flowchart LR
   O[Operations console] <-->|Refresh and takeover| W
   W <--> A[Intent rules, classifier and language templates]
   W <--> D[(SQLite locally or PostgreSQL on Render)]
+  W -->|One consented test AWB after no reply| V[Optional Twilio Voice]
   W -->|Confirmed action with stable key| T
   T -->|Pincode coverage| W
 ```
@@ -22,7 +23,7 @@ The cases table stores a primary id, a unique ref for lookup and a serialized pa
 - The customer confirms a proposal before a shipment change. The workflow saves pending work and retries using the same key derived from NDR, AWB, action and payload. A lost response can then be reconciled by the TMS. Guest sessions are disposable.
 - A single Node process keeps ordering simple. Before adding replicas, move locks and sessions to shared storage and coordinate rate limits across workers.
 - Local classification and templates keep customer text out of external model prompts. Novel phrasing can still confuse the classifier. Escalate disputed payments and ask for clarification on conflicting time slots.
-- Customer chat links grant access to one conversation. Treat links as sensitive. Use short-lived links before onboarding real customers.
+- Customer chat links grant access to one conversation. Treat links as sensitive. Links expire after 24 hours or a restart.
 - A successful scheduling write is an intermediate outcome. Join final carrier scans to measure actual delivery and RTO reduction.
 
 See [engineering notes](docs/engineering.md) and [discovery](docs/discovery.md).
