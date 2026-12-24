@@ -195,7 +195,7 @@ test("Telugu proposals, corrections, confirmation and consent", async () => {
   assert.equal((await ask("సందేశాలు ఆపండి")).write, "opt_out");
 });
 test("ambiguous corrections clear the previous proposal", async () => {
-  for (const text of ["not tomorrow morning, tomorrow evening", "कल सुबह नहीं, शाम को", "நாளை காலை வேண்டாம், மாலை வேண்டும்", "kal subah nahi, shaam ko", "I do not want to cancel, deliver tomorrow morning"]) {
+  for (const text of ["not tomorrow morning, tomorrow evening", "कल सुबह नहीं, शाम को", "நாளை காலை வேண்டாம், மாலை வேண்டும்", "kal subah nahi, shaam ko"]) {
     const c = fresh();
     await decide(c, "tomorrow morning", yes, now);
     assert.ok(c.draft);
@@ -210,4 +210,30 @@ test("payment disputes and polite opt-outs", async () => {
   await decide(c, "I already paid online", yes, now);
   assert.equal(c.state, "Human");
   assert.equal((await decide(c, "Please STOP", yes, now)).write, "opt_out");
+});
+test("negated cancellations preserve explicit retry instructions in five languages", async () => {
+  for (const text of [
+    "I do not want to cancel, deliver tomorrow morning",
+    "cancel mat karo kal subah",
+    "वापस मत भेजो कल सुबह",
+    "ரத்து செய்ய வேண்டாம், நாளை காலை",
+    "రద్దు చేయకండి రేపు ఉదయం",
+  ]) {
+    const c = fresh();
+    assert.equal((await decide(c, text, yes, now)).kind, "confirm", text);
+    assert.equal(c.draft.action, "reattempt", text);
+    assert.equal(c.draft.data.slot, "morning");
+    assert.equal(c.draft.data.date, "2026-12-22");
+  }
+});
+test("rejecting a time or payment option clears stale proposals without returning the order", async () => {
+  for (const text of ["not tomorrow morning", "subah nahi", "सुबह नहीं", "காலை வேண்டாம்", "ఉదయం వద్దు", "UPI nahi", "ऑनलाइन नहीं", "ஆன்லைனில் வேண்டாம்", "యూపీఐ వద్దు"]) {
+    const c = fresh();
+    await decide(c, "tomorrow morning", yes, now);
+    assert.ok(c.draft);
+    assert.equal((await decide(c, text, yes, now)).kind, "slot", text);
+    assert.equal(c.when, undefined);
+    assert.equal(c.draft, undefined);
+    assert.equal((await decide(c, "yes", yes, now)).write, undefined);
+  }
 });

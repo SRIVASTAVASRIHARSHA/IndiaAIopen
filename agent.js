@@ -150,12 +150,20 @@ export async function decide(c, raw, check, now = Date.now()) {
     delete c.addr;
     return { text: opening(c) };
   }
-  if (
-    /(?:don't|do not|mat)(?: want to)? cancel|cancel mat|don't return|do not return|रद्द मत|రద్దు చేయకండి|వెనక్కి పంపకండి/.test(
-      t,
-    )
-  )
+  // A rejected time or payment method is not a refusal of the parcel.
+  // Discard stale slot context so a later "yes" cannot confirm it.
+  const rejectsOption =
+    /(?:morning|afternoon|evening|subah|shaam|dopahar|सुबह|दोपहर|शाम|காலை|மதியம்|மாலை|ఉదయం|మధ్యాహ్నం|సాయంత్రం|online|upi|ऑनलाइन|यूपीआई|ஆன்லைனில்|யுபிஐ|ఆన్‌?లైన్|యూపీఐ)\s*(?:nahi|nahin|नहीं|मत|வேண்டாம்|వద్దు|కాదు)|\b(?:not|no) (?:tomorrow )?(?:morning|afternoon|evening|upi|online)\b/.test(t);
+  if (rejectsOption) {
+    delete c.when;
     return reply("slot");
+  }
+  const keepOrder =
+    /(?:don['’]t|do not|mat)(?: want to)? (?:cancel|return)|(?:cancel|return|wapas) (?:mat|nahi)|(?:रद्द|वापस) (?:मत|नहीं)|ரத்து செய்ய(?:ாதீர்கள்| வேண்டாம்)|திருப்பி அனுப்ப(?:ாதீர்கள்| வேண்டாம்)|రద్దు చేయకండి|వెనక్కి పంపకండి/.test(t);
+  if (keepOrder) {
+    delete c.when;
+    if (!dateOf(t,now) || !periods.some(pattern=>pattern.test(t))) return reply("slot");
+  }
   if (
     /don't want to pay|do not want to pay|cannot pay|can't pay|no online/.test(
       t,
@@ -163,7 +171,7 @@ export async function decide(c, raw, check, now = Date.now()) {
   )
     return reply("slot");
   if (
-    /cancel|return (it|this|to|my)|^return$|never ordered|did(n't| not) order|not ordered|don.?t want|do not want|refuse|nahi (chahiye|kiya)|wapas|नहीं चाहिए|नहीं किया|वापस|रद्द|வேண்டாம்|திருப்பி|ரத்து|செய்யவில்லை|వద్దు|వెనక్కి|రద్దు|ఆర్డర్ చేయలేదు/.test(
+    !keepOrder && /cancel|return (it|this|to|my)|^return$|never ordered|did(n't| not) order|not ordered|don.?t want|do not want|refuse|nahi (chahiye|kiya)|wapas|नहीं चाहिए|नहीं किया|वापस|रद्द|வேண்டாம்|திருப்பி|ரத்து|செய்யவில்லை|వద్దు|వెనక్కి|రద్దు|ఆర్డర్ చేయలేదు/.test(
       t,
     )
   )
