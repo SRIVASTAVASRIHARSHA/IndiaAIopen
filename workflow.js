@@ -36,6 +36,7 @@ export function tick(c, now, delay) {
   }
   if (now - c.reminded < delay) return false;
   c.state = "Human";
+  c.awaitingLateReply = true;
   log(c, "system", timeoutAssignment);
   return true;
 }
@@ -93,6 +94,7 @@ export async function handle(c, api, save, text, mode) {
     delete c.draft;
     delete c.when;
     delete c.addr;
+    delete c.awaitingLateReply;
     c.state = mode === "take" ? "Human" : "Active";
     log(
       c,
@@ -107,6 +109,7 @@ export async function handle(c, api, save, text, mode) {
   if (mode === "ops") {
     if (c.state !== "Human" || restricted.test(text) || c.pending)
       throw Object.assign(Error(), { status: 409 });
+    delete c.awaitingLateReply;
     log(c, "ops", text);
     await save(c);
     return;
@@ -114,7 +117,9 @@ export async function handle(c, api, save, text, mode) {
   if (!stop(text) && !["Active", "Human"].includes(c.state)) return;
   const last = c.events.at(-1);
   if (c.state === "Human" && !c.pending && !stop(text) &&
-      last?.role === "system" && last.text === timeoutAssignment) {
+      (c.awaitingLateReply || (last?.role === "system" && last.text === timeoutAssignment))) {
+    // Voice events can follow the assignment. Only an operator can claim it.
+    delete c.awaitingLateReply;
     c.state = "Active";
     log(c, "system", "Late customer reply · automation resumed");
   }

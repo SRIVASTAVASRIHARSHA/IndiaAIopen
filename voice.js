@@ -23,7 +23,11 @@ export async function dispatch(c, env, save, request = fetch) {
       body: new URLSearchParams({From:from, To:to,
         Twiml:"<Response><Say>"+prompts.en[1]+"</Say></Response>"})
     });
-    c.voice = response.ok ? "provider accepted" : "provider rejected";
+    // A gateway failure can arrive after the provider created the call.
+    if (response.ok) c.voice = "provider accepted";
+    else if (response.status >= 400 && response.status < 500 && response.status !== 408)
+      c.voice = "provider rejected";
+    else c.voice = "unknown · check provider before retry";
   } catch { c.voice = "unknown · check provider before retry"; }
   return c.voice;
 }
