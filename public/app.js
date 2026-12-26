@@ -785,6 +785,57 @@ $("insights").onclick=e=>{
   const row=e.target.closest("[data-history]");
   if(row)openHistory(row.dataset.history);
 };
+const checks = $("checks");
+let evidence;
+function showTrial(i) {
+  const r = evidence.results[i];
+  $("trialList").innerHTML = evidence.results.map((entry,n)=>
+    `<button data-trial="${n}" aria-pressed="${i===n}">${entry.passed?"✓":"!"} ${esc(entry.title)}</button>`).join("");
+  $("trialList").querySelectorAll("button").forEach(button=>button.onclick=()=>{
+    showTrial(Number(button.dataset.trial));
+    $("trialList").children[button.dataset.trial].focus();
+  });
+  const roles = {agent:"Relay",customer:"Customer",system:"System"};
+  $("trialDetail").innerHTML = `
+    <h3>${esc(r.description)}</h3>
+    <p class="verdict" data-pass="${r.passed}">${r.passed?"Passed · ":"Failed · Expected "}${esc(r.rule)}</p>
+    <div class="proof">
+      <div><strong>${r.attempts.length}</strong>Write requests</div>
+      <div><strong>${r.applied}</strong>Changes applied</div>
+      <div><strong>${r.attempts.filter(a=>a.duplicate).length}</strong>Duplicates blocked</div>
+    </div>
+    ${r.attempts.map((a,n)=>`<div class="attempt"><span>Request ${n+1} · ${esc(a.action)}</span><code>${esc(a.key)}</code><b>${a.duplicate?"Reused key":"New key"}</b></div>`).join("")}
+    <details><summary>Inspect conversation and system events</summary>
+      ${r.events.map(e=>`<div class="trace"><b>${roles[e.role]}</b><span>${esc(e.text)}</span></div>`).join("")}
+    </details>`;
+}
+async function runChecks() {
+  $("trialDetail").replaceChildren();
+  $("trialList").replaceChildren();
+  $("checkStatus").textContent="Running four isolated checks…";
+  $("saveChecks").disabled=$("rerun").disabled=$("testRelay").disabled=true;
+  try {
+    evidence=await api("safeguards",{});
+    const count=evidence.results.filter(r=>r.passed).length;
+    $("checkStatus").textContent=`${count} of ${evidence.results.length} passed · Build ${evidence.revision}`;
+    showTrial(0);
+    $("saveChecks").disabled=false;
+  } catch {
+    $("checkStatus").textContent="Could not run the checks. Retry or refresh your session.";
+  } finally {
+    $("rerun").disabled=$("testRelay").disabled=false;
+  }
+}
+$("testRelay").onclick=()=>{ checks.showModal(); runChecks(); };
+$("closeChecks").onclick=()=>checks.close();
+$("rerun").onclick=runChecks;
+$("saveChecks").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(evidence,null,2)],{type:"application/json"}));
+  a.download="relay-safeguards-"+evidence.revision+".json";
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
 const scripts={
   en:["Tomorrow morning","Day after tomorrow morning","Yes"],
   hi:["कल सुबह","परसों सुबह","हाँ"],
@@ -922,6 +973,7 @@ document.addEventListener("keydown", (e) => {
   if (
     chat ||
     busy ||
+    checks.open ||
     $("create").open ||
     e.ctrlKey ||
     e.metaKey ||

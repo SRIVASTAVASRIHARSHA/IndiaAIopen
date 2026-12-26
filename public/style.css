@@ -1629,3 +1629,23 @@ td .mark {
 #voiceDemo {background:#e5fff7;color:#07594c;height:44px}
 #scan {padding:16px;line-height:2}
 #scan select,#scan button {width:100%;margin:4px 0}
+
+#testRelay {height:44px;border:1px solid #ffffff75;background:#ffffff12;color:white}
+#testRelay:hover {background:#ffffff26}
+#checks {width:min(720px,94vw);padding:clamp(14px,3vw,28px);max-height:90dvh;overflow:auto}
+#checks .row,#trialList,.attempt {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#checks .row,.attempt {justify-content:space-between}
+#checks p,#checks h3 {line-height:1.5;margin:12px 0}
+#checkStatus {color:var(--accent);font-size:13px}
+#trialList {margin:16px 0 20px}
+#trialList button {flex:auto;font-size:13px}
+#trialList [aria-pressed=true] {background:var(--ink);border-color:var(--ink);color:white}
+#checks .verdict {color:#a22421}
+#checks .verdict[data-pass=true] {color:#076e54}
+#checks .proof {display:grid;grid-template-columns:repeat(3,1fr);background:var(--tint);border-radius:14px;padding:16px;gap:10px;font-size:12px;margin:14px 0}
+#checks .proof strong {display:block;font-size:26px;margin-bottom:4px}
+#checks .attempt,.trace {border-bottom:1px solid var(--border);padding:10px 0;font-size:13px}
+#checks .attempt code {color:var(--accent)}
+#checks details {margin:18px 0}
+#checks summary {color:var(--accent);cursor:pointer;font-weight:600;font-size:14px}
+#checks .trace {display:grid;grid-template-columns:80px 1fr;white-space:pre-line;line-height:1.5;overflow-wrap:anywhere}

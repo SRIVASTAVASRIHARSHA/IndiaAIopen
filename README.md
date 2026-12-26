@@ -12,11 +12,13 @@ Relay helps customers recover a failed cash-on-delivery order in a WhatsApp-styl
 
 ## Try a rescue in under a minute
 
-1. Open [Analytics](https://relay-ndr-rescue-mkfu.onrender.com/). No account is required. Each visitor starts with 15 sandbox shipments. The first load may take longer if the server is waking up.
-2. Choose English, Hindi, Hinglish, Tamil or Telugu and select **Run live demo**. A scripted customer requests a morning delivery and confirms the slot. Relay processes both messages against the live TMS sandbox.
-3. Select **Open shipment timeline**. Compare the proposed slot, customer confirmation and TMS acknowledgement. Return to **Analytics** to see the updated counts and shipment history.
+1. Open [Analytics](https://relay-ndr-rescue-mkfu.onrender.com/). No account is required. Check the workspace label. Sandbox sessions start with 15 shipments. If tenant creation fails, Simulation starts with five local examples and makes no external writes. The first load may take longer if the server is waking up.
+2. Choose English, Hindi, Hinglish, Tamil or Telugu and select **Run live demo**. A scripted customer requests a morning delivery and confirms the slot. In Sandbox mode, Relay sends the confirmed action to the TMS. In Simulation, the timeline identifies local actions.
+3. Select **Open shipment timeline**. Compare the proposed slot, customer confirmation and resulting system event. Return to **Analytics** to see the updated counts and shipment history.
 
-**Try your own conversation.** Choose **New demo shipment → Unreachable → Create and open shipment**, then open **Customer chat**. Send `kal shaam`, change the slot to `subah` and check the date before replying `haan`. Sundays are excluded. Use fictional customer details only.
+**Test a lost response.** In Analytics, choose **Test safeguards**. Relay runs four synthetic conversations through its [workflow](workflow.js) and [retry client](tms.js) with an isolated mock carrier. Compare both request keys and the applied count, inspect the transcript, then export the JSON evidence. The other cases cover slot changes, invalid PINs and STOP. No customer data or operational metrics are involved.
+
+**Try your own conversation.** Choose **New demo shipment → Unreachable → Create and open shipment**, then open **Customer chat**. Send `kal shaam` (on Saturday use `parso shaam`), change the slot to `subah` and check the date before replying `haan`. Sundays are excluded. Use fictional customer details only.
 
 ## Inside the recording
 
@@ -51,11 +53,11 @@ Use Node.js 24 or newer. No hosted model key is required.
 ```sh
 npm ci
 npm test
-cp .env.example .env
+test -f .env || cp .env.example .env
 npm start
 ```
 
-Open [localhost on port 3090](http://localhost:3090/). The public demo needs the hosted TMS sandbox. The [test suite](test/) uses controlled fixtures.
+Open [localhost on port 3090](http://localhost:3090/). External write-back needs a working sandbox. The safeguards panel runs independently of the carrier. The [test suite](test/) uses controlled fixtures.
 
 The submission passed **22 automated tests** and matched **300 of 300 supplied development conversations**. The replay uses examples seen during tuning, a fixed clock and a simulated PIN check. It measures regression coverage. Unseen conversation accuracy and real delivery outcomes remain unmeasured. [Reproduce the evaluation](docs/engineering.md#verify).
 

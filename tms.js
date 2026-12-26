@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 const buckets = new Map();
-export function client(key, transport = fetch, wait = sleep) {
-  const bucket = buckets.get(key) ?? { times: [], until: 0 };
-  buckets.set(key, bucket);
+export function client(key, transport = fetch, wait = sleep, limits = buckets) {
+  const bucket = limits.get(key) ?? { times: [], until: 0 };
+  limits.set(key, bucket);
   async function request(path, body, id, onRetry = () => {}, deadline) {
     for (let i = 0; i < 6; i++) {
       for (;;) {

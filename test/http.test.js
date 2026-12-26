@@ -193,3 +193,22 @@ test("sandbox outage isolates simulated judge actions from evaluator and admin",
   assert.equal((await api(path+"/"+id+"/messages",{text:"yes"})).status,404);
   assert.equal((await api(path,start)).status,200);
 });
+
+test("judge safeguards exercise the workflow without changing desk data", async t => {
+  const api=await launch(t,false,true);
+  assert.equal((await api("demo/safeguards",{})).status,401);
+  const cookie=(await api("auth/judge",{})).headers.get("set-cookie").split(";")[0];
+  const report=async()=> (await api("demo/report",undefined,cookie)).json();
+  const before=await report();
+  for(let i=0;i<2;i++) {
+    const {results}=await (await api("demo/safeguards",{},cookie)).json();
+    assert.equal(results.length,4);
+    assert.ok(results.every(r=>r.passed));
+    assert.equal(results[0].attempts.length,2);
+    assert.equal(results[0].attempts[0].key,results[0].attempts[1].key);
+    assert.equal(results[0].applied,1);
+    assert.equal(results[3].outcome,"opt_out");
+    assert.doesNotMatch(JSON.stringify(results),/chatToken|tms_api_key|Authorization/);
+  }
+  assert.deepEqual(await report(),before);
+});

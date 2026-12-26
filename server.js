@@ -1,3 +1,4 @@
+import { runSafeguards } from "./safeguards.js";
 import { stop } from "./agent.js";
 import { dispatch, prompts } from "./voice.js";
 import { storage } from "./storage.js";
@@ -326,6 +327,8 @@ createServer(async (req, res) => {
     const isAdmin=account?.role==="admin";
     if(ops && !isAdmin && !account.workspace) return send({},403);
     const reports=isAdmin||account?.role==="judge";
+    if (demo && post && path === "/api/ops/safeguards" && account?.role === "judge")
+      return send({...await runSafeguards(), revision:env.RENDER_GIT_COMMIT?.slice(0,12) || "local"});
     const workspace=account?.workspace??key;
     if(ops && !reports && ["/api/ops/demo","/api/ops/report"].includes(path)) return send({},403);
     if(path==="/api/ops/users"){

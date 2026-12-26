@@ -2,9 +2,10 @@
 
 Open [Relay](https://relay-ndr-rescue-mkfu.onrender.com/) in a private window. No password is required. A cold start can take a minute.
 
-1. Select Hindi in Analytics and run the demo. Open the timeline and check that confirmation precedes TMS acceptance.
-2. Open a fresh customer chat and try “कल शाम”. Change the slot before confirming. Verify the latest choice in the timeline. A scheduled retry still needs a final delivery scan.
-3. Select Voice preview to simulate silence after a reminder. Open the timeline and reply in customer chat. Automation resumes unless an operator has taken control. The preview never dials a phone.
+1. Open **Test safeguards → Lost response**. Compare both key prefixes. The mock carrier applies one action and recognizes the retry. Inspect the events, then download the JSON evidence. This is a controlled fault injection test, not evidence of external carrier availability.
+2. Select Hindi in Analytics and run the demo. Open the timeline and check that confirmation precedes TMS acceptance.
+3. Open a fresh customer chat and try “कल शाम” (on Saturday use “परसों शाम”). Change the slot before confirming. Verify the latest choice in the timeline. A scheduled retry still needs a final delivery scan.
+4. Select Voice preview to simulate silence after a reminder. Open the timeline and reply in customer chat. Automation resumes unless an operator has taken control. The preview never dials a phone.
 
 ## Release verification
 

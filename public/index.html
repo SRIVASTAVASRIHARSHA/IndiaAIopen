@@ -57,7 +57,7 @@
         </div>
         <div class="row"><select id="tourLang" aria-label="Demo conversation language">
           <option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option>
-        </select><button id="runTour"><i data-icon="robot"></i>Run live demo</button><button id="voiceDemo">Voice preview</button></div>
+        </select><button id="runTour"><i data-icon="robot"></i>Run live demo</button><button id="voiceDemo">Voice preview</button><button id="testRelay">Test safeguards</button></div>
       </section>
       <section id="metrics" aria-label="All shipment metrics"></section>
       <section id="insights" class="panel" hidden></section>
@@ -246,6 +246,14 @@
           Create and open shipment
         </button>
       </form>
+    </dialog>
+    <dialog id="checks" aria-labelledby="checksTitle">
+      <div class="row"><h2 id="checksTitle">Recovery safeguards</h2><button id="closeChecks">Close</button></div>
+      <p>Relay runs its recovery workflow against a mock carrier. These synthetic cases stay out of your inbox and metrics.</p>
+      <strong id="checkStatus" role="status"></strong>
+      <div id="trialList" role="group" aria-label="Scenarios"></div>
+      <div id="trialDetail"></div>
+      <div class="row"><button id="rerun">Run again</button><button class="primary" id="saveChecks">Export evidence · JSON</button></div>
     </dialog>
     <dialog id="playback" aria-labelledby="tourTitle">
       <div class="row"><h2 id="tourTitle">Live agent demo</h2><button id="endTour">Close</button></div>
