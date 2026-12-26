@@ -555,7 +555,7 @@ async function refresh(full = true) {
       $("dashboard").hidden=role==="operator";
       $("team").hidden=role!=="admin";
       $("export").hidden=role!=="admin";
-      $("logout").hidden=false;
+      $("logout").hidden=Boolean(r.guestOnly);
       $("logout").textContent=role==="judge"?"Sign in / Sign up":(role==="admin"?"Admin":"Operator")+" · Sign out";
       items = r.items;
       cost = r.cost;
@@ -564,7 +564,9 @@ async function refresh(full = true) {
       $("tour").querySelector("p").textContent = simulated
         ? "Sandbox unavailable. This session uses sample shipments and local actions only. Use PIN 560001 for address tests."
         : "A simulated customer picks a new slot. Follow the agent’s replies and the transport system’s response.";
-      $("sync").textContent = "TMS · " + r.sync;
+      $("sync").textContent = simulated && role==="operator" ? "Practice · temporary" : "TMS · " + r.sync;
+      $("practiceNote").hidden=!(simulated && role==="operator");
+      if (r.guestOnly) $("tour").querySelector("p").textContent+=" Guest-only access. Account storage is unavailable.";
       $("sync").classList.toggle(
         "warn",
         !["Connected", "Syncing","Sandbox"].includes(r.sync),

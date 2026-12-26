@@ -50,7 +50,9 @@ const simulator = {
 };
 async function judgeWorkspace() {
   try { return await sandbox(true); }
-  catch {
+  catch { return practiceWorkspace(); }
+}
+async function practiceWorkspace() {
     const k = crypto.randomUUID();
     judges.set(k, Date.now()+43200000);
     simulations.add(k);
@@ -58,7 +60,6 @@ async function judgeWorkspace() {
       await add(await simulator.request("sandbox/ndr",{reason_code, language:"en"},hash(k+reason_code)),k);
     }
     return k;
-  }
 }
 setInterval(() => {
   for(const [tenant,until] of judges) if(until<=Date.now()){
@@ -78,9 +79,12 @@ setInterval(() => {
   for (const link of links.values()) link.count=0;
   attempts.clear();
 }, 60000).unref();
-if (env.RENDER && !env.DATABASE_URL) throw Error("Persistent database required");
+
 let key = env.TMS_KEY;
 async function connectStorage() {
+  // The managed database binding can disappear when a free instance expires.
+  // Never create a replacement SQLite account store on an ephemeral host.
+  if (env.RENDER && !env.DATABASE_URL) return;
   try {
     db = await storage(env);
   } catch (error) {
@@ -133,7 +137,7 @@ async function serial(id, fn) {
   }
 }
 async function sandbox(guest=false){
-  const deadline = guest ? AbortSignal.timeout(8000) : undefined;
+  const deadline = AbortSignal.timeout(8000);
   const tenant=await client("").request("sandbox/tenants",{name:"Relay demo"},crypto.randomUUID(),undefined,deadline);
   const k=tenant.api_key;
   if(!k || k===key || judges.has(k) || [...users.values()].some(u=>u.workspace===k))
@@ -259,6 +263,10 @@ createServer(async (req, res) => {
       revision: /^[a-f0-9]{40}$/.test(env.RENDER_GIT_COMMIT || "")
         ? env.RENDER_GIT_COMMIT.slice(0,12) : null,
     });
+    if (!db && ["/account","/admin"].includes(path)) {
+      res.writeHead(302,{Location:"/"});
+      return res.end();
+    }
     if (Object.hasOwn(assets, path)) {
       const file = assets[path];
       res.setHeader(
@@ -278,9 +286,11 @@ createServer(async (req, res) => {
     const getCookie = name=>cookies.find(v=>v.startsWith(name+"="))?.slice(name.length+1);
     const sid = getCookie(demo ? "relay_demo" : "relay_session");
     const session = sessions.get(sid);
-    const account = session?.until > Date.now() ?
+    let account = session?.until > Date.now() ?
       (session.guest ?? (session.username === "ops" ? admin : users.get(session.username))) :
       basic ? admin : null;
+    if (account?.role==="operator" && session?.practice && judges.has(session.practice))
+      account={...account,workspace:session.practice};
     const cookie = (token, seconds) => res.setHeader("Set-Cookie",
       `${demo?"relay_demo":"relay_session"}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${seconds}${env.RENDER ? "; Secure" : ""}`);
     if (post && !req.headers["content-type"]?.startsWith("application/json"))
@@ -294,6 +304,7 @@ createServer(async (req, res) => {
     const b = JSON.parse(raw || "{}");
     if (!b || typeof b !== "object" || Array.isArray(b)) return send({},400);
     if(post && path === "/api/auth/logout"){
+      if(session?.practice) judges.set(session.practice,Date.now());
       if(session?.guest) judges.set(session.guest.workspace,Date.now());
       sessions.delete(sid);
       cookie("",0);
@@ -323,20 +334,24 @@ createServer(async (req, res) => {
         if(signup){
           if(user || username==="ops") return send({error:"Username already registered."},409);
           const salt=crypto.randomBytes(16).toString("hex");
-          user={username,salt,digest:(await derive(b.password,salt,64)).toString("hex"),role:"operator",workspace:await sandbox()};
-          await db.write("user:"+username,"user:"+username,user);
-          users.set(username,user);
+          user={username,salt,digest:(await derive(b.password,salt,64)).toString("hex"),role:"operator"};
         }else if(username==="ops" ? !password || password!==b.password :
           !user || !crypto.timingSafeEqual(await derive(b.password,user.salt,64),Buffer.from(user.digest,"hex")))
           return send({error:"Incorrect username or password."},401);
+        let practice;
         if(user?.role==="pending" || (user?.role==="operator" && !user.workspace)){
-          user={...user,role:"operator",workspace:await sandbox()};
+          user={...user,role:"operator"};
+          try { user.workspace=await sandbox(); }
+          catch {
+            if(judges.size>=100)return send({error:"Practice capacity reached."},429);
+            practice=await practiceWorkspace();
+          }
           await db.write("user:"+username,"user:"+username,user);
           users.set(username,user);
         }
         sessions.delete(sid);
         const token=crypto.randomUUID();
-        sessions.set(token,{username,until:Date.now()+43200000});
+        sessions.set(token,{username,practice,until:practice?judges.get(practice):Date.now()+43200000});
         cookie(token,43200);
         return send({ok:true,username,role:user?.role || "admin"});
       });
@@ -359,7 +374,7 @@ createServer(async (req, res) => {
         await serial("user:"+b.username,async()=>{
           const current=users.get(b.username);
           const user={...current,role:current.role==="pending"?"suspended":b.role};
-          if(!user.workspace && user.role==="operator") user.workspace=await sandbox();
+
           await db.write("user:"+b.username,"user:"+b.username,user);
           users.set(b.username,user);
         });
@@ -412,7 +427,7 @@ createServer(async (req, res) => {
       );
       const cost =
         outbound * Number(env.MESSAGE_INR || 0) + Number(env.FIXED_INR || 0);
-      return send({ sync:simulations.has(workspace)?"Simulation":account.workspace?"Sandbox":sync, items: all.map(info), cost:isAdmin?cost:undefined, role:account.role,username:account.username });
+      return send({guestOnly:!db, sync:simulations.has(workspace)?"Simulation":account.workspace?"Sandbox":sync, items: all.map(info), cost:isAdmin?cost:undefined, role:account.role,username:account.username });
     }
     const evaluation =
       env.ENABLE_EVAL === "true" && path.startsWith("/api/eval/conversations");

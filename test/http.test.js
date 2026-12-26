@@ -231,3 +231,20 @@ test("database outage preserves guest demo and blocks unsaved operational writes
   assert.equal((await api("auth/signup",{})).status,503);
   assert.equal((await api("admin/list",undefined,true)).status,503);
 });
+
+test("operator login survives failed provisioning without sharing practice cases",async t=>{
+  const api=await launch(t,true,true);
+  const credentials={username:"practiceuser",password:crypto.randomUUID()};
+  const signup=await api("auth/signup",credentials);
+  const cookie=signup.headers.get("set-cookie").split(";")[0];
+  const report=await (await api("ops/list",undefined,cookie)).json();
+  assert.equal(report.sync,"Simulation");
+  assert.equal(report.role,"operator");
+  assert.equal((await api("admin/list",undefined,cookie)).status,401);
+  assert.equal((await api("ops/report",undefined,cookie)).status,403);
+  await api("auth/logout",{},cookie);
+  const login=await api("auth/login",credentials);
+  const renewed=login.headers.get("set-cookie").split(";")[0];
+  assert.equal((await api("ops/"+report.items[0].id,undefined,renewed)).status,404);
+  assert.equal((await api("ops/list",undefined,renewed)).status,200);
+});
