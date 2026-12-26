@@ -133,7 +133,7 @@ const toast = (t) => {
   toastTimer = setTimeout(() => ($("notice").hidden = true), 2600);
 };
 let authMode = "signup";
-let role;
+let role, simulated = false;
 for(const id of ["auth","waiting"]) $(id).oncancel=e=>e.preventDefault();
 $("leave").onclick=$("logout").onclick=async()=>{
   if(demo){location.assign("/account");return;}
@@ -446,7 +446,7 @@ function draw(c) {
   detail = c;
   set(
     "identity",
-    `${mark(c.brand)}<div><div class="row"><h2>${esc(c.brand)}</h2>${badge(c.state)}</div><div class="sub">${esc(c.awb)} · ${esc(c.city)}</div></div>`,
+    `${mark(c.brand)}<div><div class="row"><h2>${esc(c.brand)}</h2>${badge(c.state)}</div><div class="sub">${esc(c.awb)} · ${esc(c.city)}${c.simulated?" · Simulation":""}</div></div>`,
   );
   $("preview").href = "/chat#" + c.chatToken;
   $("scan").hidden = chat || role!=="admin" || c.state!=="Rescued" || !!c.finalScan;
@@ -559,6 +559,11 @@ async function refresh(full = true) {
       $("logout").textContent=role==="judge"?"Sign in / Sign up":(role==="admin"?"Admin":"Operator")+" · Sign out";
       items = r.items;
       cost = r.cost;
+      simulated = r.sync === "Simulation";
+      $("tour").querySelector("span").textContent = simulated ? "JUDGE DEMO · SIMULATION" : "JUDGE DEMO · LIVE SANDBOX";
+      $("tour").querySelector("p").textContent = simulated
+        ? "Sandbox unavailable. This session uses sample shipments and local actions only. Use PIN 560001 for address tests."
+        : "A simulated customer picks a new slot. Follow the agent’s replies and the transport system’s response.";
       $("sync").textContent = "TMS · " + r.sync;
       $("sync").classList.toggle(
         "warn",
@@ -846,7 +851,7 @@ $("runTour").onclick=async()=>{
     for(const [i,text] of lines.entries()){
       await pause();
       if(!modal.open)return;
-      status.textContent=i?"4 / 4 · Confirming the slot with the TMS…":"3 / 4 · Checking the requested day and time…";
+      status.textContent=i?(simulated?"4 / 4 · Simulating confirmation…":"4 / 4 · Confirming the slot with the TMS…"):"3 / 4 · Checking the requested day and time…";
       const result=await fetch("/api/chat/"+c.chatToken,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text})});
       if(!result.ok)throw Error();
       const current=await display();
@@ -855,9 +860,9 @@ $("runTour").onclick=async()=>{
           status.textContent="No re-attempt proposed. Review the timeline to continue.";
           return;
         }
-        status.textContent="3 / 4 · Relay asks for confirmation before writing to the TMS.";
+        status.textContent="3 / 4 · Relay asks for confirmation.";
       }else status.textContent=current.state==="Rescued"?
-        "4 / 4 · TMS accepted the new slot. Delivery is still pending.":
+        (simulated?"4 / 4 · Simulated retry. No TMS write.":"4 / 4 · TMS accepted the new slot. Delivery is still pending."):
         "4 / 4 · Booking unconfirmed. Check the timeline for the latest status.";
     }
   }catch{

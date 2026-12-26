@@ -27,6 +27,7 @@ export async function verify(origin, expected, guest = false) {
     try {
       const report = await check("/api/demo/report");
       if (report.role !== "judge" || !report.items?.length) throw Error("Judge workspace unavailable");
+      health.guestMode = report.sync;
       await check("/api/demo/users",403);
     } finally {
       await check("/api/auth/logout",200,{});

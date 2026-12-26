@@ -25,3 +25,7 @@ If the revision differs, wait for the deploy to finish. If the probe returns 429
 Relay helps customers recover failed COD deliveries in five language modes and escalates uncertain cases to operators.
 A Node.js workflow checks serviceability, confirms changes and writes to the sandbox TMS with stable retry keys.
 Next I would compare final delivery scans against a manual-call control group and measure incremental savings.
+
+### When the sandbox cannot create a tenant
+
+A fresh judge session falls back to an isolated in-memory simulation with five synthetic shipments. The dashboard labels this mode and the timeline records local actions. Only PIN 560001 is serviceable in this simulation. A smoke result of “Simulation” verifies UI availability only. Open a fresh private session when the provider recovers and require “Sandbox” before claiming external write-back. Operator accounts and the automated evaluation endpoints never use this fallback.

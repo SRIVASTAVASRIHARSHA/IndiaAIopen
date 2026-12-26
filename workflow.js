@@ -81,7 +81,7 @@ export async function commit(c, api, save) {
   c.state = silent ? "Opted out" : write === "rto" ? "Returned" : "Rescued";
   c.outcome = write;
   c.finished = Date.now();
-  log(c, "system", "TMS accepted · " + routes[write]);
+  log(c, "system", (api.simulated ? "Simulated locally · " : "TMS accepted · ") + routes[write]);
   if (!silent) log(c, "agent", say(c, "done") + " " + summary(c));
   await save(c);
 }

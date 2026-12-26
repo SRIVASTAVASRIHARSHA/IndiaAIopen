@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
 
-async function launch(t, enabled) {
+async function launch(t, enabled, offline=false) {
   const dir = mkdtempSync(join(tmpdir(), "relay-"));
   const fixture = join(dir, "fake.mjs");
   writeFileSync(
@@ -15,6 +15,7 @@ async function launch(t, enabled) {
     `
  let writes=0
  globalThis.fetch=async(url,opts)=>{
+ if(${offline} && url.endsWith('/sandbox/tenants'))return new Response('',{status:403})
  if(url.endsWith('/sandbox/tenants'))return Response.json({api_key:crypto.randomUUID()})
  if(url.includes('ndr?status=open'))return Response.json({data:[{awb:'TEST123',brand:'Test',customer:{preferred_language:'en'},address:{city:'Pune'},ndr_id:'N101',reason_code:'COD_NOT_READY'}]})
  if(url.endsWith('/sandbox/ndr')&&opts.headers['Idempotency-Key']){
@@ -174,4 +175,21 @@ test("deployment probe checks build, guest isolation and evaluation flag", async
   await assert.rejects(verify(origin,"b".repeat(40)), /revision mismatch/);
   const disabled = await launch(t,false);
   await assert.rejects(verify((await disabled("admin/list")).url), /conversations returned HTTP 404/);
+});
+test("sandbox outage isolates simulated judge actions from evaluator and admin",async t=>{
+  const api=await launch(t,true,true);
+  const guest=(await api("auth/judge",{})).headers.get("set-cookie").split(";")[0];
+  const report=await (await api("demo/report",undefined,guest)).json();
+  assert.equal(report.sync,"Simulation");
+  const id=report.items[0].id;
+  const detail=async()=> (await api("demo/"+id,undefined,guest)).json();
+  const {chatToken}=await detail();
+  for(const text of ["pay online","yes"]) await api("chat/"+chatToken,{text});
+  const updated=await detail();
+  assert.equal(updated.state,"Rescued");
+  assert.ok(updated.events.some(e=>e.text.includes("Simulated locally")));
+  assert.ok(!updated.events.some(e=>e.text.includes("TMS accepted")));
+  assert.equal((await api("admin/"+id,undefined,true)).status,404);
+  assert.equal((await api(path+"/"+id+"/messages",{text:"yes"})).status,404);
+  assert.equal((await api(path,start)).status,200);
 });

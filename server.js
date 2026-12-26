@@ -33,6 +33,32 @@ function chatLink(c) {
   return token;
 }
 const judges = new Map();
+const simulations = new Set();
+const simulator = {
+  simulated:true,
+  async request(path, body, token) {
+    if (path === "sandbox/ndr") return {
+      awb:"SIM"+token.slice(0,10), ndr_id:token, brand:"Relay Demo",
+      reason_code:body.reason_code, customer:{preferred_language:body.language},
+      address:{city:"Bengaluru"}, attempted_at:new Date().toISOString(), attempt_no:1,
+    };
+    if (path.startsWith("pincodes/")) return {serviceable:path==="pincodes/560001"};
+    if (path.startsWith("shipments/") && body && token) return {simulated:true};
+    throw Error("Unsupported simulation");
+  }
+};
+async function judgeWorkspace() {
+  try { return await sandbox(true); }
+  catch {
+    const k = crypto.randomUUID();
+    judges.set(k, Date.now()+43200000);
+    simulations.add(k);
+    for (const reason_code of ["CUSTOMER_NOT_REACHABLE","ADDRESS_ISSUE","COD_NOT_READY","CUSTOMER_REFUSED","FUTURE_DELIVERY_REQUESTED"]) {
+      await add(await simulator.request("sandbox/ndr",{reason_code, language:"en"},hash(k+reason_code)),k);
+    }
+    return k;
+  }
+}
 setInterval(() => {
   for(const [tenant,until] of judges) if(until<=Date.now()){
     for(const [id,c] of cases) if(c.key===tenant){
@@ -41,6 +67,7 @@ setInterval(() => {
       cases.delete(id);
     }
     judges.delete(tenant);
+    simulations.delete(tenant);
   }
   for (const [id,s] of sessions) if (s.until <= Date.now()) sessions.delete(id);
   for (const [token,link] of links) if (link.until <= Date.now() || !cases.has(link.id)) {
@@ -79,6 +106,7 @@ function add(e, k) {
     const id = refs.get(r);
     if (id) return cases.get(id);
     const c = start(e, k, brands[e.brand]);
+    if (simulations.has(k)) log(c,"system","Simulation · no external TMS writes");
     await save(c);
     return c;
   });
@@ -93,11 +121,12 @@ async function serial(id, fn) {
   }
 }
 async function sandbox(guest=false){
-  const tenant=await client("").request("sandbox/tenants",{name:"Relay demo"},crypto.randomUUID());
+  const deadline = guest ? AbortSignal.timeout(8000) : undefined;
+  const tenant=await client("").request("sandbox/tenants",{name:"Relay demo"},crypto.randomUUID(),undefined,deadline);
   const k=tenant.api_key;
   if(!k || k===key || judges.has(k) || [...users.values()].some(u=>u.workspace===k))
     throw Error("Sandbox unavailable");
-  const page=await client(k).request("ndr?status=open&per_page=50&page=1");
+  const page=await client(k).request("ndr?status=open&per_page=50&page=1",undefined,undefined,undefined,deadline);
   if(!page.data?.length) throw Error("No demo shipments");
   if(guest) judges.set(k,Date.now()+43200000);
   await Promise.all(page.data.slice(0,15).map(event=>add(event,k)));
@@ -251,7 +280,7 @@ createServer(async (req, res) => {
     if(post && path==="/api/auth/judge"){
       if(session?.guest && session.until>Date.now())return send({role:"judge"});
       if(judges.size>=100)return send({error:"Demo capacity reached. Try again later."},429);
-      const guest={username:"judge",role:"judge",workspace:await sandbox(true)};
+      const guest={username:"judge",role:"judge",workspace:await judgeWorkspace()};
       const token=crypto.randomUUID();
       sessions.delete(sid);
       sessions.set(token,{guest,until:judges.get(guest.workspace)});
@@ -328,7 +357,7 @@ createServer(async (req, res) => {
         !/^[a-f0-9-]{36}$/.test(b.token)
       )
         return send({}, 400);
-      const event = await client(workspace).request(
+      const event = await (simulations.has(workspace) ? simulator : client(workspace)).request(
         "sandbox/ndr",
         {
           reason_code: b.reason,
@@ -359,7 +388,7 @@ createServer(async (req, res) => {
       );
       const cost =
         outbound * Number(env.MESSAGE_INR || 0) + Number(env.FIXED_INR || 0);
-      return send({ sync:account.workspace?"Sandbox":sync, items: all.map(info), cost:isAdmin?cost:undefined, role:account.role,username:account.username });
+      return send({ sync:simulations.has(workspace)?"Simulation":account.workspace?"Sandbox":sync, items: all.map(info), cost:isAdmin?cost:undefined, role:account.role,username:account.username });
     }
     const evaluation =
       env.ENABLE_EVAL === "true" && path.startsWith("/api/eval/conversations");
@@ -405,6 +434,7 @@ createServer(async (req, res) => {
     if (!post)
       return send({
         ...info(c),
+        simulated:simulations.has(c.key),
         ...(customer ? {id:match[2]} : {}),
         ...(ops ? { chatToken:chatLink(c), pendingWrite: Boolean(c.pending), proposal:c.draft?.action } : {}),
         events: ops ? c.events : c.events.filter((e) => e.role !== "system"),
@@ -430,7 +460,7 @@ createServer(async (req, res) => {
     return send(
       await serial(c.id, async () => {
         const n = c.events.length;
-        await handle(c, client(c.key), save, b.text?.trim(), mode);
+        await handle(c, simulations.has(c.key) ? simulator : client(c.key), save, b.text?.trim(), mode);
         return { messages: messages(c, n) };
       }),
     );

@@ -3,9 +3,10 @@ const buckets = new Map();
 export function client(key, transport = fetch, wait = sleep) {
   const bucket = buckets.get(key) ?? { times: [], until: 0 };
   buckets.set(key, bucket);
-  async function request(path, body, id, onRetry = () => {}) {
+  async function request(path, body, id, onRetry = () => {}, deadline) {
     for (let i = 0; i < 6; i++) {
       for (;;) {
+        deadline?.throwIfAborted();
         const now = Date.now();
         bucket.times = bucket.times.filter((t) => now - t < 60100);
         const delay =
@@ -17,7 +18,7 @@ export function client(key, transport = fetch, wait = sleep) {
           bucket.times.push(now);
           break;
         }
-        await wait(delay);
+        await wait(delay, undefined, {signal:deadline});
       }
       let status = 0;
       try {
@@ -31,7 +32,7 @@ export function client(key, transport = fetch, wait = sleep) {
               ...(id ? { "Idempotency-Key": id } : {}),
             },
             body: JSON.stringify(body),
-            signal: AbortSignal.timeout(9000),
+            signal: deadline ? AbortSignal.any([deadline,AbortSignal.timeout(9000)]) : AbortSignal.timeout(9000),
             redirect: "error",
           },
         );
@@ -46,7 +47,7 @@ export function client(key, transport = fetch, wait = sleep) {
       if (status >= 400 && status < 500 && ![408, 429].includes(status))
         throw Object.assign(Error("TMS rejected request"), { status });
       onRetry(status);
-      if (i < 5) await wait(250 * 2 ** i + Math.random() * 200);
+      if (i < 5) await wait(250 * 2 ** i + Math.random() * 200, undefined, {signal:deadline});
     }
     throw Error("TMS unavailable");
   }

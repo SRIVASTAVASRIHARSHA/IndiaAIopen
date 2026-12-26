@@ -237,3 +237,13 @@ test("rejecting a time or payment option clears stale proposals without returnin
     assert.equal((await decide(c, "yes", yes, now)).write, undefined);
   }
 });
+test("guest deadline ends retries during a long rate-limit wait", async () => {
+  const deadline = new AbortController();
+  let calls = 0;
+  const api = client("deadline-test", async () => {
+    calls++;
+    return new Response("", {status:429, headers:{"Retry-After":"60"}});
+  });
+  await assert.rejects(api.request("sandbox/tenants", {}, "fixture", () => deadline.abort(), deadline.signal), {name:"AbortError"});
+  assert.equal(calls, 1);
+});
