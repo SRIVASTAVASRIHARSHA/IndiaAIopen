@@ -36,6 +36,7 @@ async function launch(t, enabled) {
       PATH: process.env.PATH,
       PORT: String(port),
       ENABLE_EVAL: String(enabled),
+      RENDER_GIT_COMMIT: "a".repeat(40),
       TMS_KEY: "demo",
       POLL: "false",
       DB_PATH: join(dir, "data.sqlite"),
@@ -163,4 +164,14 @@ test("chat capabilities are scoped and carrier results are admin-only",async t=>
   assert.equal((await api("ops/"+id,scan,true)).status,200);
   assert.equal((await api("ops/"+id,scan,true)).status,409);
   assert.equal((await (await api("ops/"+id,undefined,true)).json()).finalScan,"Delivered");
+});
+
+test("deployment probe checks build, guest isolation and evaluation flag", async t => {
+  const {verify} = await import("../smoke.js");
+  const api = await launch(t,true);
+  const origin = (await api("admin/list")).url;
+  assert.equal((await verify(origin,"a".repeat(40),true)).revision,"a".repeat(12));
+  await assert.rejects(verify(origin,"b".repeat(40)), /revision mismatch/);
+  const disabled = await launch(t,false);
+  await assert.rejects(verify((await disabled("admin/list")).url), /conversations returned HTTP 404/);
 });

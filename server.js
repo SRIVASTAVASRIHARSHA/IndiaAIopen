@@ -205,7 +205,11 @@ createServer(async (req, res) => {
       privateRoute = rawPath.startsWith("/api/admin/"),
       path = rawPath.replace(/^\/api\/(demo|admin)\//,"/api/ops/"),
       post = req.method === "POST";
-    if (path === "/health") return send({ ok: true, sync });
+    if (path === "/health") return send({
+      ok: true, sync,
+      revision: /^[a-f0-9]{40}$/.test(env.RENDER_GIT_COMMIT || "")
+        ? env.RENDER_GIT_COMMIT.slice(0,12) : null,
+    });
     if (Object.hasOwn(assets, path)) {
       const file = assets[path];
       res.setHeader(

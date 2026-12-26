@@ -8,6 +8,8 @@ Relay helps customers recover a failed cash-on-delivery order in a WhatsApp-styl
 
 [Download MP4](https://github.com/SRIVASTAVASRIHARSHA/IndiaAIopen/raw/refs/heads/main/docs/media/relay-demo.mp4) · [English subtitles](docs/media/relay-demo.srt) · 5 minutes · 1080p
 
+[Deployment checks and submission guide](docs/submission.md)
+
 ## Try a rescue in under a minute
 
 1. Open [Analytics](https://relay-ndr-rescue-mkfu.onrender.com/). No account is required. Each visitor starts with 15 sandbox shipments. The first load may take longer if the server is waking up.
