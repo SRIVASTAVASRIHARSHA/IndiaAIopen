@@ -1,5 +1,5 @@
 import { say, opening } from "./copy.js";
-import { decide, stop, summary, restricted } from "./agent.js";
+import { decide, stop, summary, restricted, valid } from "./agent.js";
 import { createHash, randomUUID } from "node:crypto";
 export const hash = (x) => createHash("sha256").update(x).digest("hex");
 export function log(c, role, text) {
@@ -47,36 +47,67 @@ const routes = {
   rto: "rto",
   opt_out: "opt-out",
 };
+// A successful write may lose every acknowledgement. Match the requested
+// effect on the same shipment before recording a recovery.
+async function verified(c, api) {
+  if (api.simulated) return false;
+  const {write,data} = c.pending;
+  try {
+    const s = await api.request("shipments/"+encodeURIComponent(c.awb),
+      undefined,undefined,undefined,AbortSignal.timeout(4500));
+    if (!s || s.awb !== c.awb) return false;
+    switch (write) {
+      case "reattempt": return s.status==="REATTEMPT_SCHEDULED" &&
+        s.next_attempt?.date===data.date && s.next_attempt?.slot===data.slot;
+      case "rto": return s.status==="RTO_CONFIRMED";
+      case "opt_out": return s.opted_out===true;
+      case "prepaid": return s.payment_mode?.toLowerCase()==="prepaid";
+      case "address_update": return ["line1","city","pincode","landmark"].every(k=>
+        !!data[k] && String(s.address?.[k])===String(data[k]));
+      default: return false;
+    }
+  } catch { return false; }
+}
 export async function commit(c, api, save) {
   const { write, data } = c.pending;
   const id = hash([c.ndr, c.awb, write, JSON.stringify(data)].join("|"));
   const silent = write === "opt_out" || c.muted;
-  try {
-    await api.request(
-      "shipments/" + encodeURIComponent(c.awb) + "/" + routes[write],
-      data,
-      id,
-      (status) =>
-        log(c, "system", "TMS retry · " + (status || "connection lost")),
-    );
-  } catch (e) {
-    c.state = silent ? "Opted out" : "Human";
-    log(
-      c,
-      "system",
-      e.status
-        ? "Rejected by TMS · " + e.status
-        : "Write uncertain · retry with same key",
-    );
-    if (e.status) delete c.pending;
-    else c.retry = Date.now() + 120000;
-    if (!silent && !c.warned) {
-      log(c, "agent", say(c, "ops"));
-      c.warned = true;
-    }
+  let recovered = Boolean(c.retry) && await verified(c,api);
+  if (!recovered && c.retry && write==="reattempt" && !valid(data.date,Date.now())) {
+    delete c.pending;
+    delete c.retry;
+    delete c.draft;
+    delete c.when;
+    c.state = "Human";
+    log(c,"system","Slot expired during outage · check carrier before arranging a new attempt");
     await save(c);
     return;
   }
+  if (!recovered) {
+    try {
+      await api.request(
+        "shipments/" + encodeURIComponent(c.awb) + "/" + routes[write], data, id,
+        status => log(c, "system", "TMS retry · " + (status || "connection lost")),
+      );
+    } catch (e) {
+      recovered = (!e.status || e.status===409) && await verified(c,api);
+      if (!recovered) {
+        c.state = silent ? "Opted out" : "Human";
+        log(c,"system", e.status ? "Rejected by TMS · " + e.status
+          : "Write uncertain · retry with same key");
+        if (e.status) delete c.pending;
+        else c.retry = Date.now() + 120000;
+        if (!silent && !c.warned) {
+          log(c, "agent", say(c, "ops"));
+          c.warned = true;
+        }
+        await save(c);
+        return;
+      }
+    }
+  }
+  if (recovered) log(c,"system","Confirmed by matching the carrier shipment record");
+  delete c.retry;
   delete c.pending;
   c.state = silent ? "Opted out" : write === "rto" ? "Returned" : "Rescued";
   c.outcome = write;

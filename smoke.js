@@ -16,6 +16,7 @@ export async function verify(origin, expected, guest = false) {
   const health = await check("/health");
   if (!health.ok || !["Connected","Syncing","Polling paused"].includes(health.sync))
     throw Error("Check TMS polling");
+  await check("/ready");
   if (expected && (!/^[a-f0-9]{12,40}$/.test(expected) || expected.slice(0,12)!==health.revision))
     throw Error("Deployment revision mismatch");
   if (!(await check("/")).includes('id="runTour"')) throw Error("Judge controls missing");

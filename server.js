@@ -13,7 +13,7 @@ process.umask(0o077);
 const env = process.env,
   password = env.OPS_PASSWORD;
 if (env.RENDER && !password) throw Error("OPS_PASSWORD required");
-const db = await storage(env);
+let db;
 const cases = new Map(),
   refs = new Map(),
   locks = new Map(),
@@ -80,18 +80,29 @@ setInterval(() => {
 }, 60000).unref();
 if (env.RENDER && !env.DATABASE_URL) throw Error("Persistent database required");
 let key = env.TMS_KEY;
-for (const { ref: r, data: c } of db.entries) {
-  if (r.startsWith("user:")) {
-    users.set(c.username,c);
-    continue;
+async function connectStorage() {
+  try {
+    db = await storage(env);
+  } catch (error) {
+    if (!env.DATABASE_URL || !env.DATA_SECRET) throw error;
+    console.error("Storage unavailable. Guest demo only. Retrying in 60 seconds.");
+    setTimeout(connectStorage,60000);
+    return;
   }
-  if (r === "sandbox") {
-    key ||= c.key;
-    continue;
+  for (const { ref: r, data: c } of db.entries) {
+    if (r.startsWith("user:")) {
+      users.set(c.username,c);
+      continue;
+    }
+    if (r === "sandbox") {
+      key ||= c.key;
+      continue;
+    }
+    cases.set(c.id, c);
+    if (c.evalId) evalIds.set(c.evalId,c.id);
+    refs.set(r, c.id);
   }
-  cases.set(c.id, c);
-  if (c.evalId) evalIds.set(c.evalId,c.id);
-  refs.set(r, c.id);
+  if ((key || env.AUTO_SANDBOX === "true") && env.POLL !== "false") poll();
 }
 const ref = (k, a) => hash(k + "|" + a);
 async function save(c) {
@@ -163,7 +174,7 @@ async function poll() {
   }
   setTimeout(poll, 60000);
 }
-if ((key || env.AUTO_SANDBOX === "true") && env.POLL !== "false") poll();
+await connectStorage();
 setInterval(() => {
   for (const c of cases.values()) {
     if (locks.has(c.id)) continue;
@@ -235,8 +246,16 @@ createServer(async (req, res) => {
       privateRoute = rawPath.startsWith("/api/admin/"),
       path = rawPath.replace(/^\/api\/(demo|admin)\//,"/api/ops/"),
       post = req.method === "POST";
+    if (path === "/ready") {
+      try {
+        if (!db) return send({storage:"guest-only"},503);
+        await db.check();
+        return send({storage:"available",sync});
+      } catch { return send({storage:"unavailable"},503); }
+    }
     if (path === "/health") return send({
-      ok: true, sync,
+      ok: true, sync: db ? sync : "Storage unavailable",
+      storage: db ? "initialized" : "guest-only",
       revision: /^[a-f0-9]{40}$/.test(env.RENDER_GIT_COMMIT || "")
         ? env.RENDER_GIT_COMMIT.slice(0,12) : null,
     });
@@ -250,6 +269,8 @@ createServer(async (req, res) => {
       );
       return res.end(readFileSync("public/" + file));
     }
+    if (!db && !demo && !path.startsWith("/api/chat/") && path!=="/api/auth/logout")
+      return send({error:"Persistent storage unavailable. Please retry."},503);
     const ops = path.startsWith("/api/ops/");
     const basic = password && req.headers.authorization ===
       "Basic " + Buffer.from("ops:" + password).toString("base64");

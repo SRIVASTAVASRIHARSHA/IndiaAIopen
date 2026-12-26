@@ -247,3 +247,41 @@ test("guest deadline ends retries during a long rate-limit wait", async () => {
   await assert.rejects(api.request("sandbox/tenants", {}, "fixture", () => deadline.abort(), deadline.signal), {name:"AbortError"});
   assert.equal(calls, 1);
 });
+
+test("lost acknowledgements require exact carrier shipment and slot before recovery",async()=>{
+  const date=day(new Date(day(1)).getUTCDay()===0?2:1);
+  for (const change of [{},{awb:"unrelated"},{next_attempt:{date,slot:"evening"}},{status:"NDR"}]) {
+    const c=fresh();
+    const data={date,slot:"morning"};
+    c.pending={write:"reattempt",data};
+    c.draft={action:"reattempt",data};
+    let posts=0;
+    const api={request:async (path,body)=>{
+      if(body){posts++;throw Error("lost");}
+      assert.equal(path,"shipments/"+c.awb);
+      return {awb:c.awb,status:"REATTEMPT_SCHEDULED",next_attempt:data,...change};
+    }};
+    await commit(c,api,noop);
+    if(Object.keys(change).length) {
+      assert.equal(c.state,"Human");
+      assert.ok(c.pending);
+      await commit(c,{request:async(_,body)=>{
+        if(body)posts++;
+        return {awb:c.awb,status:"REATTEMPT_SCHEDULED",next_attempt:data};
+      }},noop);
+    }
+    assert.equal(c.state,"Rescued");
+    assert.equal(c.pending,undefined);
+    assert.equal(posts,1);
+  }
+});
+test("outage retries never book a stale date",async()=>{
+  const c=fresh();
+  c.retry=1;
+  c.pending={write:"reattempt",data:{date:"2000-01-01",slot:"morning"}};
+  let writes=0;
+  await commit(c,{request:async(_,body)=>{if(body) writes++;return {awb:c.awb,status:"NDR"};}},noop);
+  assert.equal(c.state,"Human");
+  assert.equal(writes,0);
+  assert.equal(c.pending,undefined);
+});

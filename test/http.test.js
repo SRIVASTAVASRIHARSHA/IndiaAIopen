@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer } from "node:net";
 
-async function launch(t, enabled, offline=false) {
+async function launch(t, enabled, offline=false, dbDown=false) {
   const dir = mkdtempSync(join(tmpdir(), "relay-"));
   const fixture = join(dir, "fake.mjs");
   writeFileSync(
@@ -41,6 +41,7 @@ async function launch(t, enabled, offline=false) {
       TMS_KEY: "demo",
       POLL: "false",
       DB_PATH: join(dir, "data.sqlite"),
+      ...(dbDown ? {DATABASE_URL:"postgresql://localhost:1/relay"} : {}),
       OPS_PASSWORD: "test",
       DATA_SECRET: "unit",
     },
@@ -211,4 +212,22 @@ test("judge safeguards exercise the workflow without changing desk data", async 
     assert.doesNotMatch(JSON.stringify(results),/chatToken|tms_api_key|Authorization/);
   }
   assert.deepEqual(await report(),before);
+});
+
+test("database outage preserves guest demo and blocks unsaved operational writes",async t=>{
+  const api=await launch(t,true,true,true);
+  const session=await api("auth/judge",{});
+  assert.equal(session.status,200);
+  const health=await (await fetch(new URL("/health",session.url))).json();
+  assert.equal(health.storage,"guest-only");
+  assert.equal((await fetch(new URL("/ready",session.url))).status,503);
+  const guest=session.headers.get("set-cookie").split(";")[0];
+  const report=await (await api("demo/report",undefined,guest)).json();
+  assert.equal(report.sync,"Simulation");
+  const detail=await (await api("demo/"+report.items[0].id,undefined,guest)).json();
+  for(const text of ["pay online","yes"])
+    assert.equal((await api("chat/"+detail.chatToken,{text})).status,200);
+  assert.equal((await api(path,start)).status,503);
+  assert.equal((await api("auth/signup",{})).status,503);
+  assert.equal((await api("admin/list",undefined,true)).status,503);
 });

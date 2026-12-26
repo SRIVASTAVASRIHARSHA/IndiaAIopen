@@ -102,3 +102,9 @@ Customer chat links expire after 24 hours or process restart. Reopen the shipmen
 ## Deployment continuity
 
 Check the actual database plan and expiration under Render Postgres before submission. A free database expires after 30 days. Back up the database and preserve DATA_SECRET before any move. Use a persistent plan through the judging window. Verify /health, a fresh judge session, the two evaluation endpoints and a confirmed TMS write after deployment. If a deploy fails, use Render's previous successful deployment and verify the database remains readable.
+
+### Availability and uncertain writes
+
+Render uses /health for process liveness. /ready probes the case store and returns 503 when storage is inaccessible. At startup, a failed Postgres connection leaves guest demos available while Relay retries initialization every minute. Persistent routes then return 503 until storage loads. No account or evaluation data is silently redirected to ephemeral storage. This safeguard cannot extend a database subscription or recover deleted records.
+
+If a write loses its acknowledgment, Relay checks the shipment endpoint after exhausted retries and before delayed replay. A reattempt requires the same AWB, scheduled status, date and slot. If the carrier does not confirm the requested effect, Relay keeps the outcome uncertain and reuses the original key on retry. Expired retry slots go to human review. The simulator never contributes evidence for real evaluator writes.

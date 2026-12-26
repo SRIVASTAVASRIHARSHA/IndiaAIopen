@@ -45,31 +45,40 @@ export async function storage(env) {
     ? codec(env.DATA_SECRET)
     : { encode: JSON.stringify, decode: JSON.parse };
   const db = cloud
-    ? new pg.Pool({ connectionString: env.DATABASE_URL, max: 5 })
+    ? new pg.Pool({ connectionString: env.DATABASE_URL, max: 5, connectionTimeoutMillis: 5000, query_timeout: 10000 })
     : new DatabaseSync(env.DB_PATH || "desk.sqlite");
   const schema =
     "CREATE TABLE IF NOT EXISTS cases(id TEXT PRIMARY KEY, ref TEXT UNIQUE, payload TEXT NOT NULL)";
   const update = " ON CONFLICT(id) DO UPDATE SET payload=excluded.payload";
-  if (cloud) {
-    db.on("error", () => console.error("Database disconnected"));
-    await db.query(schema);
-  } else db.exec("PRAGMA journal_mode=WAL; " + schema);
-  const sql = "SELECT * FROM cases";
-  const rows = cloud ? (await db.query(sql)).rows : db.prepare(sql).all();
-  const put = cloud
-    ? null
-    : db.prepare("INSERT INTO cases VALUES(?,?,?)" + update);
-  const entries = rows.map((r) => ({
-    ref: r.ref,
-    data: codecImpl.decode(r.payload),
-  }));
-  return {
-    entries,
-    async write(id, ref, data) {
-      const args = [id, ref, codecImpl.encode(data)];
-      if (cloud)
-        await db.query("INSERT INTO cases VALUES($1,$2,$3)" + update, args);
-      else put.run(...args);
-    },
-  };
+  try {
+    if (cloud) {
+      db.on("error", () => console.error("Database disconnected"));
+      await db.query(schema);
+    } else db.exec("PRAGMA journal_mode=WAL; " + schema);
+    const sql = "SELECT * FROM cases";
+    const rows = cloud ? (await db.query(sql)).rows : db.prepare(sql).all();
+    const put = cloud
+      ? null
+      : db.prepare("INSERT INTO cases VALUES(?,?,?)" + update);
+    const entries = rows.map((r) => ({
+      ref: r.ref,
+      data: codecImpl.decode(r.payload),
+    }));
+    return {
+      entries,
+      async check() {
+        if (cloud) await db.query("SELECT 1 FROM cases LIMIT 1");
+        else db.prepare("SELECT 1 FROM cases LIMIT 1").get();
+      },
+      async write(id, ref, data) {
+        const args = [id, ref, codecImpl.encode(data)];
+        if (cloud)
+          await db.query("INSERT INTO cases VALUES($1,$2,$3)" + update, args);
+        else put.run(...args);
+      },
+    };
+  } catch (error) {
+    if (cloud) await db.end().catch(()=>{});
+    throw error;
+  }
 }
