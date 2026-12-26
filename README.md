@@ -10,6 +10,12 @@ Relay helps customers recover a failed cash-on-delivery order in a WhatsApp-styl
 
 [Deployment checks and submission guide](docs/submission.md)
 
+## Evidence and limits
+
+A post-development, hand-authored probe of 18 conversations across five language modes initially scored **12/18**. Six phrasing misses were reviewed, the rules were updated, and the same probe now scores **18/18** as a regression check. See [holdout.js](holdout.js). This is a small synthetic sample, so it does not estimate production accuracy. The supplied 300 conversations and 100 development probes remain separate.
+
+The [evidence ledger](https://relay-ndr-rescue-mkfu.onrender.com/) labels each visitor workspace as Sandbox or Simulation. TMS outcomes are scheduling or update acknowledgments. Final delivery and RTO results are counted only when recorded. The managed free database expires January 21, 2027. The guest demo can continue without it, while saved accounts and evaluator persistence cannot be guaranteed through January 31 on the free plan.
+
 ## Try a rescue in under a minute
 
 1. Open [Analytics](https://relay-ndr-rescue-mkfu.onrender.com/). No account is required. Check the workspace label. Sandbox sessions start with 15 shipments. If tenant creation fails, Simulation starts with five local examples and makes no external writes. The first load may take longer if the server is waking up.

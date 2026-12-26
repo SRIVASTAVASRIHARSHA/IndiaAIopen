@@ -7,6 +7,10 @@ Open [Relay](https://relay-ndr-rescue-mkfu.onrender.com/) in a private window. N
 3. Open a fresh customer chat and try “कल शाम” (on Saturday use “परसों शाम”). Change the slot before confirming. Verify the latest choice in the timeline. A scheduled retry still needs a final delivery scan.
 4. Select Voice preview to simulate silence after a reminder. Open the timeline and reply in customer chat. Automation resumes unless an operator has taken control. The preview never dials a phone.
 
+## Outcome measurement
+
+A rescued shipment means the TMS accepted a reattempt, address update, or payment-mode change. It is not proof of final delivery. Admins can record a carrier result and the evidence ledger shows Delivered, RTO, and Awaiting scan separately. In a real pilot, join final carrier scans by AWB and compare randomized Relay and manual-call groups for delivery success, return rate, cost and time to resolve. No causal RTO lift is claimed from this sandbox.
+
 ## Release verification
 
 From a clean checkout of the deployed main branch, run these commands with Node 24 or later.

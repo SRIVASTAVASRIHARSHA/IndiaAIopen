@@ -565,6 +565,21 @@ async function refresh(full = true) {
         ? "Sandbox unavailable. This session uses sample shipments and local actions only. Use PIN 560001 for address tests."
         : "A simulated customer picks a new slot. Follow the agent’s replies and the transport system’s response.";
       $("sync").textContent = simulated && role==="operator" ? "Practice · temporary" : "TMS · " + r.sync;
+      $("proof").hidden=role!=="judge";
+      if(role==="judge") {
+        const rescued=items.filter(c=>c.state==="Rescued"),
+          delivered=rescued.filter(c=>c.finalScan==="Delivered").length,
+          returned=rescued.filter(c=>c.finalScan==="RTO").length;
+        $("proofMode").textContent=simulated?"Simulation · no carrier writes":"Sandbox · external TMS";
+        $("proofCounts").innerHTML=[
+          ["Contacted",items.length],["TMS outcomes",simulated?0:rescued.length],
+          ["Local outcomes",simulated?rescued.length:0],["Delivered scans",delivered],
+          ["RTO scans",returned],["Awaiting scans",rescued.length-delivered-returned]
+        ].map(([label,n])=>`<div><strong>${num(n)}</strong><span>${label}</span></div>`).join("");
+        $("proofNote").textContent=simulated
+          ? "Current session uses local examples. Open a new session after the provider recovers to verify external writes."
+          : "TMS outcomes show accepted actions. Final delivery counts need a recorded carrier result.";
+      }
       $("practiceNote").hidden=!(simulated && role==="operator");
       if (r.guestOnly) $("tour").querySelector("p").textContent+=" Guest-only access. Account storage is unavailable.";
       $("sync").classList.toggle(
@@ -768,6 +783,7 @@ function view(show) {
   $("tour").hidden=!show || role!=="judge";
   $("insights").hidden=!show;
   $("benchmarks").hidden=!show;
+  $("proof").hidden=!show || role!=="judge";
   $("work").hidden = admin;
   $("admin").hidden = $("overview").hidden = !admin;
   $("dashboard").setAttribute("aria-current", admin ? "page" : "false");

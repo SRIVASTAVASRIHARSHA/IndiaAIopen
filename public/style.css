@@ -1649,3 +1649,12 @@ td .mark {
 #checks details {margin:18px 0}
 #checks summary {color:var(--accent);cursor:pointer;font-weight:600;font-size:14px}
 #checks .trace {display:grid;grid-template-columns:80px 1fr;white-space:pre-line;line-height:1.5;overflow-wrap:anywhere}
+#proof {padding:20px 24px}
+#proof h2 {margin:0}
+#proofMode {font-size:12px;font-weight:700;color:var(--accent)}
+#proof p {font-size:13px;color:var(--muted);line-height:1.5}
+.proofCounts {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.proofCounts div {background:var(--bg);border-radius:12px;padding:12px;min-width:0}
+.proofCounts strong {display:block;font-size:22px}
+.proofCounts span {font-size:11px;color:var(--muted)}
+@media(max-width:720px){.proofCounts {grid-template-columns:repeat(3,minmax(0,1fr))}}

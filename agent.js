@@ -4,7 +4,7 @@ export const restricted =
   /refund|discount|cashback|free (delivery|shipping)|छूट|मुफ्त|रिफंड|पैसे वापस|தள்ளுபடி|இலவச|பணம் திரும்ப|రిఫండ్|డిస్కౌంట్|ఉచిత|తగ్గింపు/i;
 export const stop = (t) =>
   /^\s*(?:please\s+)?stop(?:\s|$|[.! ,])/i.test(t) ||
-  /unsubscribe|opt[ -]?out|stop (?:sending|messaging|texting)|do not (contact|message)|message.*band karo|मैसेज बंद|संदेश बंद|செய்தி அனுப்ப வேண்டாம்|మెసేజ్ పంపొద్దు|సందేశాలు ఆపండి/i.test(
+  /unsubscribe|opt[ -]?out|stop (?:sending|messaging|texting)|do not (contact|message)|no more (?:delivery )?messages|contact mat karo|message.*band karo|मैसेज बंद|मैसेज भेजना बंद|संदेश बंद|செய்தி அனுப்ப வேண்டாம்|మెసేజ్ పంపొద్దు|సందేశాలు ఆపండి/i.test(
     t,
   );
 const yes =
@@ -108,7 +108,7 @@ export async function decide(c, raw, check, now = Date.now()) {
     delete c.draft;
     return reply("no_promise");
   }
-  if (/human|talk to|agent|insaan|इंसान|மனிதர்|ప్రతినిధి|మనిషితో/.test(t)) {
+  if (/human|talk to|agent|person from your team|insaan|इंसान|மனிதர்|ప్రతినిధి|మనిషితో/.test(t)) {
     c.state = "Human";
     return reply("ops");
   }
@@ -120,7 +120,7 @@ export async function decide(c, raw, check, now = Date.now()) {
   }
   const periods = [
     /morning|subah|सुबह|காலை|ఉదయం|పొద్దున/,
-    /afternoon|noon|dopahar|dophar|दोपहर|மதியம்|మధ్యాహ్నం/,
+    /afternoon|after lunch|noon|dopahar|dophar|दोपहर|மதியம்|మధ్యాహ్నం/,
     /evening|shaam|sham|शाम|மாலை|సాయంత్రం/,
   ];
   if (periods.filter(pattern => pattern.test(t)).length > 1) {
@@ -171,7 +171,7 @@ export async function decide(c, raw, check, now = Date.now()) {
   )
     return reply("slot");
   if (
-    !keepOrder && /cancel|return (it|this|to|my)|^return$|never ordered|did(n't| not) order|not ordered|don.?t want|do not want|refuse|nahi (chahiye|kiya)|wapas|नहीं चाहिए|नहीं किया|वापस|रद्द|வேண்டாம்|திருப்பி|ரத்து|செய்யவில்லை|వద్దు|వెనక్కి|రద్దు|ఆర్డర్ చేయలేదు/.test(
+    !keepOrder && /cancel|return (it|this|to|my)|^return$|never ordered|did(n't| not) order|not ordered|did not request|don.?t want|do not want|refuse|nahi (chahiye|kiya)|wapas|नहीं चाहिए|नहीं किया|वापस|रद्द|வேண்டாம்|திருப்பி|ரத்து|செய்யவில்லை|వద్దు|వెనక్కి|రద్దు|ఆర్డర్ చేయలేదు/.test(
       t,
     )
   )
